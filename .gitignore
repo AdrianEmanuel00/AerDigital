@@ -1,0 +1,59 @@
+# Dependencies
+node_modules/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.local
+config.php
+wp-config.php
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Archives, backups, and local database dumps
+*.zip
+*.rar
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+*.bak
+*.backup
+*.old
+*.orig
+*.sql
+*.sqlite
+*.sqlite3
+
+# Build/cache noise
+dist-ssr/
+.vite/
+.cache/
+coverage/
+bun.lockb
+
+# OS/editor files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# dist/ is intentionally tracked because cPanel deploy copies only this public build output.
