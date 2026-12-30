@@ -6,25 +6,25 @@ import * as React from "react";
 import { syncDueNotifications } from "@/lib/actions/work";
 import { createClient } from "@/lib/supabase/client";
 
-type Presence = { user_id: string; lead_id: string | null; editing: boolean };
-type Live = { connected: boolean; people: Presence[]; announce: (leadId: string | null, editing: boolean) => void };
+type Presence = { device: string; lead_id: string | null; editing: boolean };
+type Live = { connected: boolean; others: Presence[]; announce: (leadId: string | null, editing: boolean) => void };
 
-const Context = React.createContext<Live>({ connected: false, people: [], announce: () => {} });
+const Context = React.createContext<Live>({ connected: false, others: [], announce: () => {} });
 export const useLive = () => React.useContext(Context);
 
 const TABLES = ["leads", "lead_contacts", "activities", "tasks", "lead_stage_history", "workspace_members"] as const;
 
 /**
- * O singură conexiune pentru toată aplicația. Orice modificare din workspace reîncarcă datele paginii curente
+ * O singură conexiune pentru toată aplicația. Orice modificare făcută pe alt dispozitiv reîncarcă datele paginii curente
  * (router.refresh păstrează ce scrie utilizatorul în formulare). La reconectare se reîncarcă totul,
  * deci nu se pierd modificările făcute cât timp conexiunea a fost întreruptă.
  */
 export function RealtimeProvider({ workspaceId, userId, children }: { workspaceId: string; userId: string; children: React.ReactNode }) {
   const router = useRouter();
   const [connected, setConnected] = React.useState(false);
-  const [people, setPeople] = React.useState<Presence[]>([]);
+  const [others, setOthers] = React.useState<Presence[]>([]);
   const channel = React.useRef<RealtimeChannel | null>(null);
-  const mine = React.useRef<Presence>({ user_id: userId, lead_id: null, editing: false });
+  const mine = React.useRef<Presence>({ device: "", lead_id: null, editing: false });
 
   React.useEffect(() => {
     const supabase = createClient();
@@ -57,12 +57,15 @@ export function RealtimeProvider({ workspaceId, userId, children }: { workspaceI
       if (message.status === "ok") reload();
     });
 
-    const presence = supabase.channel(`workspace:${workspaceId}`, { config: { private: true, presence: { key: userId } } });
+    // contul e comun, deci fiecare fereastră deschisă primește un identificator al ei
+    const device = Math.random().toString(36).slice(2);
+    mine.current.device = device;
+    const presence = supabase.channel(`workspace:${workspaceId}`, { config: { private: true, presence: { key: device } } });
     channel.current = presence;
     presence
       .on("presence", { event: "sync" }, () => {
         const state = presence.presenceState<Presence>();
-        setPeople(Object.values(state).flat().map(({ user_id, lead_id, editing }) => ({ user_id, lead_id, editing })));
+        setOthers(Object.values(state).flat().map(({ device: d, lead_id, editing }) => ({ device: d, lead_id, editing })).filter((p) => p.device !== device));
       });
 
     // Tokenul trebuie pus înainte de abonare; altfel canalele pornesc ca anonim și RLS nu livrează nimic.
@@ -102,23 +105,22 @@ export function RealtimeProvider({ workspaceId, userId, children }: { workspaceI
     void channel.current?.track(mine.current);
   }, []);
 
-  const value = React.useMemo(() => ({ connected, people, announce }), [connected, people, announce]);
+  const value = React.useMemo(() => ({ connected, others, announce }), [connected, others, announce]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
-/** Arată dacă un coleg are deschis același lead și îl anunță pe el despre noi. */
-export function LeadPresence({ leadId, editing = false, userId, names }: { leadId: string; editing?: boolean; userId: string; names: Record<string, string> }) {
-  const { people, announce } = useLive();
+/** Arată dacă același lead este deschis și în altă parte și anunță celelalte dispozitive despre noi. */
+export function LeadPresence({ leadId, editing = false }: { leadId: string; editing?: boolean }) {
+  const { others, announce } = useLive();
   React.useEffect(() => {
     announce(leadId, editing);
     return () => announce(null, false);
   }, [leadId, editing, announce]);
-  const others = people.filter((p) => p.user_id !== userId && p.lead_id === leadId);
-  if (!others.length) return null;
-  const busy = others.find((p) => p.editing) ?? others[0]!;
+  const here = others.filter((p) => p.lead_id === leadId);
+  if (!here.length) return null;
   return (
     <p role="status" className="mb-4 rounded-md border border-primary/30 bg-accent px-3 py-2 text-[13px] text-accent-foreground">
-      {names[busy.user_id] ?? "Un coleg"} {busy.editing ? "editează acum acest lead." : "are deschis acum acest lead."}
+      {here.some((p) => p.editing) ? "Lead-ul este editat acum și pe alt dispozitiv." : "Lead-ul este deschis acum și pe alt dispozitiv."}
     </p>
   );
 }

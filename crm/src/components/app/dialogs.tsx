@@ -18,7 +18,7 @@ import type { Result } from "@/lib/result";
 import {
   activitySchema, feedbackSchema, taskSchema, type ActivityInput, type FeedbackInput, type StatusChange, type TaskInput,
 } from "@/lib/schemas";
-import { useTeam } from "./team-context";
+import { useUserId } from "./user-context";
 
 export type LeadRef = { id: string; company_name: string; status: string; estimated_value?: number | null; assigned_to?: string | null };
 export type TaskRow = {
@@ -221,7 +221,7 @@ function ActivityDialog({ lead, close }: { lead: LeadRef; close: () => void }) {
 }
 
 function TaskDialog({ lead, task, preset, close }: { lead: LeadRef | null; task?: TaskRow; preset?: C.TaskKind; close: () => void }) {
-  const team = useTeam();
+  const userId = useUserId();
   const kind = (task?.kind ?? preset ?? "call") as C.TaskKind;
   const suggest = (k: C.TaskKind) => (k === "meeting" && lead ? `Întâlnire cu ${lead.company_name}` : k === "other" ? "" : C.TASK_KIND[k]);
   const { register, handleSubmit, setValue, getValues, formState: { errors, isSubmitting } } = useForm<TaskInput>({
@@ -229,7 +229,7 @@ function TaskDialog({ lead, task, preset, close }: { lead: LeadRef | null; task?
     defaultValues: task
       ? { kind, title: task.title, description: task.description ?? "", assigned_to: task.assigned_to ?? "", due_at: toLocalInput(task.due_at),
           priority: task.priority as C.Priority, status: task.status as TaskInput["status"] }
-      : { kind, title: suggest(kind), description: "", assigned_to: lead?.assigned_to ?? team.userId, due_at: inDays(1), priority: "medium", status: "todo" },
+      : { kind, title: suggest(kind), description: "", assigned_to: lead?.assigned_to ?? userId, due_at: inDays(1), priority: "medium", status: "todo" },
   });
   const kindField = register("kind");
   const previous = React.useRef(kind);
@@ -237,7 +237,7 @@ function TaskDialog({ lead, task, preset, close }: { lead: LeadRef | null; task?
     <DialogContent>
       <DialogHeader>
         <DialogTitle>{task ? "Editează task-ul" : "Task nou"}{lead ? `: ${lead.company_name}` : ""}</DialogTitle>
-        <DialogDescription>Responsabilul este notificat și vede task-ul pe dashboard.</DialogDescription>
+        <DialogDescription>Task-ul apare pe dashboard și primești o notificare la termen.</DialogDescription>
       </DialogHeader>
       <form noValidate className="space-y-4" onSubmit={handleSubmit(async (v) => {
         if ((await run(saveTask(task ? { id: task.id, version: task.version } : null, lead?.id ?? null, v), "Task salvat")) !== null) close();
@@ -254,7 +254,6 @@ function TaskDialog({ lead, task, preset, close }: { lead: LeadRef | null; task?
         <Field label="Descriere" error={errors.description?.message}><Textarea rows={3} {...register("description")} /></Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Termen limită" error={errors.due_at?.message}><Input type="datetime-local" {...register("due_at")} /></Field>
-          <Field label="Responsabil"><NativeSelect empty="Nealocat" options={team.options(task?.assigned_to)} {...register("assigned_to")} /></Field>
           <Field label="Prioritate"><NativeSelect options={C.PRIORITY} {...register("priority")} /></Field>
           <Field label="Status"><NativeSelect options={C.TASK_STATUS} {...register("status")} /></Field>
         </div>

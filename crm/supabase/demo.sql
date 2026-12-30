@@ -1,6 +1,6 @@
 -- Date DEMO, opționale. Nu rulează automat și nu fac parte din migrații.
 -- Firmele sunt inventate, au „[DEMO]” în nume și sursa „demo”; nu au telefon, email sau website real.
--- Adăugare: rulează fișierul în SQL Editor, după ce există contul de Owner.
+-- Adăugare: rulează fișierul în SQL Editor, după ce ai stabilit numele și parola.
 -- Ștergere (elimină și activitățile, task-urile și istoricul lor):
 --   delete from public.leads where source = 'demo';
 do $$
@@ -8,7 +8,7 @@ declare
   ws uuid; o uuid; m uuid; l uuid; r record;
 begin
   select workspace_id, user_id into ws, o from public.workspace_members where role = 'owner' and active order by joined_at limit 1;
-  if ws is null then raise exception 'Creează întâi contul de Owner.'; end if;
+  if ws is null then raise exception 'Stabilește întâi numele și parola: private.set_shared_access.'; end if;
   if exists (select 1 from public.leads where workspace_id = ws and source = 'demo') then raise exception 'Datele demo există deja.'; end if;
   select coalesce((select user_id from public.workspace_members where workspace_id = ws and active and user_id <> o order by joined_at limit 1), o) into m;
 

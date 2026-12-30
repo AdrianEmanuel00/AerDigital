@@ -6,7 +6,6 @@ import Papa from "papaparse";
 import * as React from "react";
 import { toast } from "sonner";
 import { run } from "@/components/app/dialogs";
-import { useTeam } from "@/components/app/team-context";
 import { Panel } from "@/components/bits";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
@@ -29,10 +28,9 @@ function download(name: string, rows: unknown[][]) {
 }
 
 export function CsvImport() {
-  const team = useTeam();
   const [file, setFile] = React.useState<File_ | null>(null);
   const [map, setMap] = React.useState<Record<ImportField, string> | null>(null);
-  const [defaults, setDefaults] = React.useState<ImportDefaults>({ source: "csv", assigned_to: "", no_website: false });
+  const [defaults, setDefaults] = React.useState<ImportDefaults>({ source: "csv", no_website: false });
   const [checks, setChecks] = React.useState<Check[] | null>(null);
   const [force, setForce] = React.useState<Set<number>>(new Set());
   const [report, setReport] = React.useState<RowOutcome[] | null>(null);
@@ -137,7 +135,6 @@ export function CsvImport() {
       </Panel>
       <Panel title="Pentru toate rândurile" bodyClassName="grid gap-4 sm:grid-cols-2">
         <Field label="Sursa, dacă lipsește din fișier"><NativeSelect options={SOURCE} value={defaults.source} disabled={busy} onChange={(e) => change(() => setDefaults({ ...defaults, source: e.target.value }))} /></Field>
-        <Field label="Responsabil, dacă lipsește din fișier"><NativeSelect empty="Nealocat" options={team.options()} value={defaults.assigned_to} disabled={busy} onChange={(e) => change(() => setDefaults({ ...defaults, assigned_to: e.target.value }))} /></Field>
         <label className="flex items-start gap-2 sm:col-span-2"><Checkbox className="mt-0.5" checked={defaults.no_website} disabled={busy} onCheckedChange={(v) => change(() => setDefaults({ ...defaults, no_website: v === true }))} /><span>Firmele fără website în fișier chiar nu au website<span className="block text-[13px] text-muted-foreground">Bifează numai dacă lista a fost verificată. Altfel rămân „Neverificat” și nu primesc puncte.</span></span></label>
       </Panel>
       {checks && (

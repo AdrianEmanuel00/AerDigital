@@ -65,13 +65,13 @@ export const newLeadSchema = leadSchema.extend({
 });
 export type NewLeadInput = z.input<typeof newLeadSchema>;
 
-export const LEAD_FIELD: Record<keyof LeadValues, string> = {
+export const LEAD_FIELD: Record<Exclude<keyof LeadValues, "assigned_to">, string> = {
   company_name: "Nume companie", legal_name: "Nume juridic", industry: "Domeniu de activitate", city: "Oraș", county: "Județ",
   address: "Adresă", website: "Website", website_status: "Stare website", website_issues: "Probleme website",
   website_issues_other: "Alte probleme", phone: "Telefon", email: "Email", facebook: "Facebook", instagram: "Instagram",
   linkedin: "LinkedIn", social_active: "Activ pe rețele sociale", google_maps_url: "Google Maps", source: "Sursa", source_url: "Link sursă",
   discovered_at: "Data identificării", verified_at: "Data ultimei verificări", digital_need: "Nevoie digitală", notes: "Observații",
-  priority: "Prioritate", assigned_to: "Responsabil", estimated_value: "Valoare estimată", score_manual: "Scor manual",
+  priority: "Prioritate", estimated_value: "Valoare estimată", score_manual: "Scor manual",
   next_follow_up_at: "Următorul follow-up", next_step: "Următoarea acțiune",
 };
 

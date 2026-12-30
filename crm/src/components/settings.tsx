@@ -6,19 +6,8 @@ import { Chips, Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { purgeLead, restoreLead } from "@/lib/actions/leads";
-import { saveProfile, saveWorkspace } from "@/lib/actions/team";
+import { saveWorkspace } from "@/lib/actions/workspace";
 import { INDUSTRY } from "@/lib/constants";
-
-export function ProfileForm({ name, email }: { name: string; email: string }) {
-  const [busy, start] = React.useTransition();
-  return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get("name")); start(async () => { await run(saveProfile(v), "Profil salvat"); }); }}>
-      <Field label="Nume"><Input name="name" defaultValue={name} required maxLength={120} autoComplete="name" /></Field>
-      <Field label="Email"><Input value={email} readOnly disabled /></Field>
-      <Button type="submit" disabled={busy}>Salvează profilul</Button>
-    </form>
-  );
-}
 
 export function WorkspaceForm({ name, industries }: { name: string; industries: string[] }) {
   const [busy, start] = React.useTransition();

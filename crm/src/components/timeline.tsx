@@ -6,7 +6,7 @@ import * as C from "@/lib/constants";
 import { dateTime } from "@/lib/format";
 
 export type TimelineItem = {
-  kind: string | null; id: string | null; lead_id: string | null; company_name: string | null; at: string | null; actor_id: string | null;
+  kind: string | null; id: string | null; lead_id: string | null; company_name: string | null; at: string | null;
   subtype: string | null; is_feedback: boolean | null; outcome: string | null; summary: string | null; details: string | null; previous_status: string | null;
 };
 const ICONS: Record<string, typeof Phone> = {
@@ -30,8 +30,8 @@ function describe(i: TimelineItem) {
   };
 }
 
-export function Timeline({ items, names, showCompany, compact }: {
-  items: TimelineItem[]; names: Record<string, string>; showCompany?: boolean; compact?: boolean;
+export function Timeline({ items, showCompany, compact }: {
+  items: TimelineItem[]; showCompany?: boolean; compact?: boolean;
 }) {
   return (
     <ol className="relative">
@@ -48,7 +48,7 @@ export function Timeline({ items, names, showCompany, compact }: {
               </p>
               {extra && <p className="break-words text-[13px]">{extra}</p>}
               {!compact && i.kind === "activity" && i.details && <p className="mt-1 whitespace-pre-wrap break-words text-[13px] text-muted-foreground">{i.details}</p>}
-              <p className="mt-0.5 text-xs text-muted-foreground">{(i.actor_id && names[i.actor_id]) ?? "Sistem"} · <time dateTime={i.at ?? undefined}>{dateTime(i.at)}</time></p>
+              <p className="mt-0.5 text-xs text-muted-foreground"><time dateTime={i.at ?? undefined}>{dateTime(i.at)}</time></p>
             </div>
           </li>
         );

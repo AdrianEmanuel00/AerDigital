@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { admin, anon, cleanup, createUser, createWorkspace, db, invite, PASSWORD } from "./local";
+import { loginEmail } from "../src/lib/urls";
 
 type User = Awaited<ReturnType<typeof createUser>>;
 let ws: string, other: string, owner: User, member: User, stranger: User;
@@ -227,19 +228,47 @@ describe("rapoarte", () => {
   });
 });
 
-describe("prima pornire", () => {
-  it("creează workspace-ul o singură dată", async () => {
+describe("accesul comun", () => {
+  const set = async (name: string, password: string, workspace: string | null) =>
+    (await db.query("select private.set_shared_access($1, $2, $3) as msg", [name, password, workspace])).rows[0].msg as string;
+
+  it("creează contul, apoi schimbă numele și parola", async () => {
+    const own = await createWorkspace();
+    const [name, second] = [`Știință ${own.slice(0, 8)}`, `Nou ${own.slice(0, 8)}`];
+    const signIn = (n: string, password: string) => anon().auth.signInWithPassword({ email: loginEmail(n), password });
+    try {
+      await invite(own, "veche@example.test", "owner");
+      expect(await set(name, "parola-1", own)).toContain("gata");
+      expect((await db.query("select 1 from public.workspace_invitations where email = 'veche@example.test' and workspace_id = $1", [own])).rows).toEqual([]);
+      expect((await signIn(name, "gresita-1")).error?.code).toBe("invalid_credentials");
+      const first = await signIn(name.toUpperCase(), "parola-1");
+      expect(first.error).toBeNull();
+
+      expect(await set(second, "parola-2", own)).toContain("schimbate");
+      expect((await signIn(name, "parola-1")).error).not.toBeNull();
+      expect((await signIn(second, "parola-1")).error).not.toBeNull();
+      expect((await anon().auth.refreshSession({ refresh_token: first.data.session!.refresh_token })).error).not.toBeNull();
+      const again = await signIn(second, "parola-2");
+      expect(again.data.user?.id).toBe(first.data.user!.id);
+    } finally {
+      await cleanup(own);
+    }
+  });
+  it("creează workspace-ul la prima pornire", async () => {
     const c = await db.connect();
     try {
       await c.query("begin");
       await c.query("delete from public.workspaces");
-      const { rows } = await c.query("select private.bootstrap_workspace('AerDigital', ' Adrian@Exemplu.ro ') as path");
-      expect(rows[0].path).toMatch(/^\/invite\/[0-9a-f]{64}$/);
-      expect((await c.query("select email, role from public.workspace_invitations")).rows).toEqual([{ email: "adrian@exemplu.ro", role: "owner" }]);
-      await c.query("rollback");
-      await expect(c.query("select private.bootstrap_workspace('X', 'x@y.ro')")).rejects.toThrow("Owner");
+      await c.query("select private.set_shared_access('Agenția X', 'parola-1')");
+      expect((await c.query("select w.name, m.role from public.workspaces w join public.workspace_members m on m.workspace_id = w.id")).rows).toEqual([{ name: "Agenția X", role: "owner" }]);
     } finally {
+      await c.query("rollback");
       c.release();
     }
+  });
+  it("refuză parolele scurte și apelurile din aplicație", async () => {
+    await expect(set("Nume", "scurt", ws)).rejects.toThrow("Parola");
+    const { rows } = await db.query("select r from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r, 'private.set_shared_access(text,text,uuid)', 'execute')");
+    expect(rows).toEqual([]);
   });
 });

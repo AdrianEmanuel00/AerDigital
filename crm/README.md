@@ -1,6 +1,6 @@
 # AerDigital CRM
 
-Aplicație internă pentru lead-uri: prospectare, contactare, pipeline, task-uri și rapoarte, pentru două sau mai multe persoane care lucrează simultan. Este independentă de site-ul public din rădăcina repo-ului: are dependențele, build-ul și găzduirea ei.
+Aplicație internă pentru lead-uri: prospectare, contactare, pipeline, task-uri și rapoarte, folosită în comun, de pe mai multe dispozitive în același timp. Este independentă de site-ul public din rădăcina repo-ului: are dependențele, build-ul și găzduirea ei.
 
 **Tehnologie:** Next.js (App Router) și TypeScript, Tailwind și componente shadcn/ui, Supabase (Postgres, Auth, Realtime), Zod, React Hook Form.
 
@@ -12,17 +12,17 @@ Ai nevoie de Node 22 și Docker.
 cd crm
 npm install
 npx supabase start          # pornește baza locală și afișează cheile
-cp .env.example .env.local  # completează cu adresa și cheile afișate; NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000
+cp .env.example .env.local  # completează cu adresa și cheia publică (publishable) afișate
 npm run dev
 ```
 
-Primul cont se creează ca în producție (pasul 2 de mai jos). SQL Editor local: http://127.0.0.1:54323. Emailurile trimise local apar la http://127.0.0.1:54324.
+Numele și parola se stabilesc ca în producție (pasul 2 de mai jos). SQL Editor local: http://127.0.0.1:54323.
 
 | Comandă | Ce verifică |
 | --- | --- |
 | `npm run typecheck`, `npm run lint` | tipuri și stil |
 | `npm test` | reguli de acces, scor, duplicate, istoric, notificări, rapoarte, CSV (cere Supabase local) |
-| `npm run build && npm run e2e` | aplicația în browser, cu doi utilizatori simultan (cere Supabase local) |
+| `npm run build && npm run e2e` | aplicația în browser, pe două dispozitive simultan (cere Supabase local) |
 
 Testele refuză să ruleze pe o bază care nu este locală.
 
@@ -38,20 +38,21 @@ Testele refuză să ruleze pe o bază care nu este locală.
    npx supabase db push
    ```
    Fără terminal: rulează în SQL Editor fișierele din `supabase/migrations`, în ordinea numelui.
-3. Authentication > Sign In / Providers: dezactivează „Allow new users to sign up”. (Baza respinge oricum orice cont fără invitație.)
-4. Authentication > URL Configuration: pune adresa aplicației la Site URL și adaugă `https://ADRESA/auth/callback**` la Redirect URLs.
+3. Authentication > Sign In / Providers: dezactivează „Allow new users to sign up”. (Baza respinge oricum conturile create din afară.)
 
-### 2. Cele două conturi
+### 2. Numele și parola
 
-1. În SQL Editor:
-   ```sql
-   select private.bootstrap_workspace('AerDigital', 'emailul-tau@exemplu.ro');
-   ```
-   Rezultatul este `/invite/…`. Deschide `https://ADRESA/invite/…`, alege numele și parola. Acesta este contul de Owner. Linkul este valabil 7 zile, o singură dată; comanda refuză să ruleze dacă există deja un Owner.
-2. În aplicație, pagina **Echipă**: scrie emailul partenerului, alege rolul și apasă „Creează invitația”. Trimite-i linkul copiat.
-3. Partenerul deschide linkul și își alege parola.
+Toți intră cu același nume și aceeași parolă, cerute o singură dată pe fiecare dispozitiv. În SQL Editor:
 
-Owner administrează echipa, setările agenției și ștergerea definitivă. Partenerul lucrează cu toate lead-urile, activitățile și task-urile.
+```sql
+select private.set_shared_access('NUMELE', 'PAROLA');
+```
+
+Aceeași comandă schimbă numele sau parola, inclusiv dacă parola a fost uitată. Parola se poate schimba și din aplicație, la **Setări**. Dispozitivele deja conectate cer datele noi în cel mult o oră.
+
+Repo-ul este public: nu scrie parola în cod, în documentație sau într-un commit. Alege una lungă, pe care nu o folosești în altă parte, pentru că adresa aplicației poate fi găsită de oricine.
+
+Contul fiind comun, aplicația nu arată cine a făcut o modificare și nu are rapoarte pe persoană.
 
 ### 3. Netlify
 
@@ -65,17 +66,17 @@ Planul gratuit Netlify permite proiecte comerciale. Setările de build sunt în 
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | da | Supabase > Project Settings > Data API |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | da | Supabase > Project Settings > API Keys |
-| `SUPABASE_SERVICE_ROLE_KEY` | da, bifează „Contains secret values” | Supabase > API Keys > secret key |
-| `NEXT_PUBLIC_SITE_URL` | nu | numai dacă vrei ca linkurile de invitație să folosească alt domeniu decât cel deschis în browser |
 | `GOOGLE_MAPS_API_KEY` | nu, „Contains secret values” | Google Cloud, vezi Prospectare |
 
-4. Deploy. Pune adresa primită (`https://NUME.netlify.app`) în Supabase, la pasul 1.4.
+4. Deploy. Deschide adresa primită (`https://NUME.netlify.app`) și intră cu numele și parola de la pasul 2.
+
+Aplicația nu are nevoie de cheia secretă Supabase. Nu o adăuga nicăieri.
 
 De știut despre planul gratuit:
 
 - 300 de credite pe lună: o publicare consumă 15, iar restul acoperă traficul. Publicările în care `crm/` nu s-a schimbat sunt sărite. Dacă creditele se termină, aplicația se oprește până luna următoare; nu se facturează nimic.
 - Serverul rulează în SUA (Ohio); regiunea se poate schimba numai pe un plan plătit. Datele rămân stocate la Supabase, în Frankfurt, dar trec prin server la fiecare pagină, ceea ce adaugă și o mică întârziere.
-- Contul gratuit are un singur membru. Nu afectează CRM-ul: partenerul are cont în aplicație, nu în Netlify.
+- Contul gratuit are un singur membru. Nu afectează CRM-ul: partenerul intră în aplicație, nu în Netlify.
 
 **Alte variante.** Aplicația nu folosește nimic specific Netlify: `npm run build && npm start` merge pe orice server cu Node. Pe Vercel, setează Root Directory la `crm`; planul lor gratuit permite numai uz necomercial.
 
@@ -83,7 +84,6 @@ De știut despre planul gratuit:
 
 - **Nu face backup automat.** Fă-l manual, vezi mai jos.
 - Proiectul se oprește după aproximativ o săptămână fără activitate și se repornește din panoul Supabase.
-- Serverul de email inclus trimite numai către membrii organizației Supabase și foarte puține mesaje. De aceea invitațiile sunt linkuri pe care le copiezi, iar Owner poate genera un link de resetare a parolei din pagina Echipă. Pentru „Am uitat parola” prin email către oricine, configurează un SMTP la Authentication > Emails.
 
 ## Backup și restaurare
 
@@ -114,11 +114,11 @@ Altă sursă: implementează tipul `Provider` din `src/lib/prospecting/index.ts`
 ## Cum este construit
 
 - **Regulile sunt în baza de date** (`supabase/migrations`): RLS pe fiecare tabel, scor, istoric de etape, notificări, jurnal de audit. Interfața nu le poate ocoli.
-- **Sincronizare:** o singură conexiune Realtime (`src/components/app/realtime.tsx`) reîncarcă datele paginii când se schimbă ceva în echipă și arată cine are deschis un lead.
+- **Sincronizare:** o singură conexiune Realtime (`src/components/app/realtime.tsx`) reîncarcă datele paginii când se schimbă ceva pe alt dispozitiv și arată dacă un lead este deschis și în altă parte.
 - **Conflicte:** fiecare lead are o versiune. Modificările pe câmpuri diferite se combină; pe același câmp, aplicația arată ambele valori și cere alegerea.
 - **Ora:** totul se afișează și se introduce în ora României, indiferent de calculator.
 - **Scor:** reguli fixe, explicate pe pagina lead-ului; poate fi suprascris manual. Este un ordin de lucru, nu o probabilitate de vânzare.
-- O persoană aparține unei singure echipe.
+- **Acces:** numele comun corespunde unui singur cont Supabase, cu o adresă internă `@crm.invalid` care nu primește emailuri. Fără sesiune, baza nu întoarce niciun rând. Schema permite mai multe conturi, dar interfața nu le folosește.
 - După o migrație nouă: `npx supabase gen types typescript --local --schema public > src/lib/database.types.ts`.
 
 Funcțiile AI (faza 5 din plan, opțională) nu sunt incluse. Locul potrivit este o acțiune de server nouă în `src/lib/actions`, care citește lead-ul și întoarce o propunere pe care utilizatorul o confirmă.

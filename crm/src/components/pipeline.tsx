@@ -6,13 +6,10 @@ import {
 } from "@dnd-kit/core";
 import { MoreHorizontal } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useDialogs } from "@/components/app/dialogs";
-import { useTeam } from "@/components/app/team-context";
-import { Avatar, Score, stageColor } from "@/components/bits";
+import { Score, stageColor } from "@/components/bits";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { NativeSelect } from "@/components/ui/native-select";
 import { STATUS, STATUSES, label } from "@/lib/constants";
 import { dateTime, money } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -23,9 +20,7 @@ export type Card = {
   stage_count: number; stage_value: number;
 };
 
-export function Board({ cards, assigned }: { cards: Card[]; assigned: string }) {
-  const router = useRouter();
-  const team = useTeam();
+export function Board({ cards }: { cards: Card[] }) {
   const dialogs = useDialogs();
   const [, start] = React.useTransition();
   const [active, setActive] = React.useState<Card | null>(null);
@@ -53,8 +48,6 @@ export function Board({ cards, assigned }: { cards: Card[]; assigned: string }) 
 
   return (
     <>
-      <NativeSelect aria-label="Responsabil" empty="Toți responsabilii" options={team.options()} value={assigned} wrapperClassName="mb-4 w-52"
-        onChange={(e) => router.replace(e.target.value ? `/pipeline?assigned=${e.target.value}` : "/pipeline")} />
       <DndContext
         id="pipeline" sensors={sensors} collisionDetection={(a) => { const hit = pointerWithin(a); return hit.length ? hit : rectIntersection(a); }}
         accessibility={{ announcements, screenReaderInstructions: { draggable: "Apasă spațiu ca să ridici cardul, săgețile ca să îl muți și spațiu ca să îl lași. Sau folosește meniul cardului." } }}
@@ -115,8 +108,6 @@ function DraggableCard({ card, onMove }: { card: Card; onMove: (c: Card, s: stri
 }
 
 function CardView({ card, menu, className }: { card: Card; menu?: React.ReactNode; className?: string }) {
-  const { nameOf } = useTeam();
-  const who = nameOf(card.assigned_to);
   const [now] = React.useState(() => Date.now());
   const overdue = card.next_follow_up_at !== null && Date.parse(card.next_follow_up_at) < now;
   const value = card.status === "won" ? card.won_value : card.estimated_value;
@@ -135,7 +126,6 @@ function CardView({ card, menu, className }: { card: Card; menu?: React.ReactNod
       </div>
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span className={cn("tabular-nums", overdue && "font-medium text-bad")}>{card.next_follow_up_at ? `${overdue ? "Restant" : "Revenim"} ${dateTime(card.next_follow_up_at)}` : "Fără follow-up"}</span>
-        {who ? <span title={who}><Avatar name={who} className="size-5 text-[9px]" /><span className="sr-only">{who}</span></span> : <span>Nealocat</span>}
       </div>
     </article>
   );

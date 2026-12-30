@@ -2,7 +2,6 @@ import { Flame, Snowflake, Sun } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { PRIORITY, STATUS, TIER, label, tierOf } from "@/lib/constants";
-import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const stageColor = (status: string) => `var(--stage-${status})`;
@@ -42,30 +41,6 @@ export function PriorityLabel({ value }: { value: string }) {
       </span>
       {label(PRIORITY, value)}
     </span>
-  );
-}
-
-const HUES = [199, 262, 32, 156, 340];
-/** Culoarea ține de persoană, nu de poziția în listă. */
-const hueOf = (s: string) => HUES[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length];
-export function Avatar({ name, className, online }: { name: string; className?: string; online?: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={cn("relative inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white", className)}
-      style={{ background: `hsl(${hueOf(name)} 55% 36%)` }}
-    >
-      {initials(name)}
-      {online && <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-card bg-emerald-500" />}
-    </span>
-  );
-}
-
-export function Person({ name }: { name: string | undefined }) {
-  return name ? (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Avatar name={name} className="size-5 text-[9px]" />{name}</span>
-  ) : (
-    <span className="text-muted-foreground">Nealocat</span>
   );
 }
 

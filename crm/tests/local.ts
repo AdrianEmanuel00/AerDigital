@@ -29,7 +29,7 @@ export async function invite(workspace: string, email: string, role = "member") 
   return token;
 }
 
-/** Creează un utilizator prin același drum ca aplicația: invitație, cont, autentificare. */
+/** Creează un cont individual. Aplicația folosește unul singur, dar regulile bazei sunt testate cu mai mulți. */
 export async function createUser(workspace: string, name: string, role = "member") {
   const email = `${name.toLowerCase().replace(/\W/g, "")}-${randomUUID().slice(0, 8)}@example.test`;
   const invite_token = await invite(workspace, email, role);

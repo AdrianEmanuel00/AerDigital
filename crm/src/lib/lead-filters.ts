@@ -3,7 +3,7 @@ import { fold } from "@/lib/format";
 
 /** Filtrele listei de lead-uri, citite din URL. Aceleași pentru tabel și export. */
 export const FILTER_KEYS = [
-  "q", "status", "priority", "industry", "county", "city", "assigned", "source", "website", "contacted", "overdue", "tier",
+  "q", "status", "priority", "industry", "county", "city", "source", "website", "contacted", "overdue", "tier",
 ] as const;
 export type LeadFilters = Partial<Record<(typeof FILTER_KEYS)[number], string>>;
 
@@ -44,8 +44,6 @@ export function applyFilters<Q>(query: Q, f: LeadFilters): Q {
   const pattern = searchPattern(f.q);
   if (pattern) q = q.ilike("search_text", pattern);
   for (const k of ["status", "priority", "industry", "county", "city", "source"] as const) if (f[k]) q = q.eq(k, f[k]);
-  if (f.assigned === "none") q = q.is("assigned_to", null);
-  else if (f.assigned && /^[0-9a-f-]{36}$/.test(f.assigned)) q = q.eq("assigned_to", f.assigned);
   if (f.website === "yes") q = q.eq("has_website", true);
   if (f.website === "no") q = q.eq("website_status", "none");
   if (f.website === "unknown") q = q.eq("has_website", false).eq("website_status", "unknown");

@@ -5,8 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { run, useDialogs } from "@/components/app/dialogs";
-import { useTeam } from "@/components/app/team-context";
-import { Person, PriorityLabel, Score, StatusBadge } from "@/components/bits";
+import { PriorityLabel, Score, StatusBadge } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -20,10 +19,10 @@ import { cn } from "@/lib/utils";
 export type LeadRow = {
   id: string; company_name: string; industry: string | null; city: string | null; county: string | null; website: string | null;
   website_status: string; phone: string | null; email: string | null; contact_name: string | null; source: string;
-  opportunity_score: number; score_manual: number | null; priority: string; status: string; assigned_to: string | null;
+  opportunity_score: number; score_manual: number | null; priority: string; status: string;
   last_activity_at: string | null; next_follow_up_at: string | null; follow_up_overdue: boolean | null; estimated_value: number | null; created_at: string;
 };
-type Column = { label: string; sort?: string; right?: boolean; cell: (r: LeadRow, nameOf: (id: string | null) => string | undefined) => React.ReactNode };
+type Column = { label: string; sort?: string; right?: boolean; cell: (r: LeadRow) => React.ReactNode };
 
 const dash = <span className="text-muted-foreground">—</span>;
 export function FollowUp({ at, overdue }: { at: string | null; overdue: boolean | null }) {
@@ -48,13 +47,12 @@ const COLUMNS: Record<string, Column> = {
   opportunity_score: { label: "Scor", sort: "opportunity_score", cell: (r) => <Score value={r.opportunity_score} manual={r.score_manual !== null} /> },
   priority: { label: "Prioritate", cell: (r) => <PriorityLabel value={r.priority} /> },
   status: { label: "Status", sort: "status", cell: (r) => <StatusBadge status={r.status} /> },
-  assigned_to: { label: "Responsabil", cell: (r, nameOf) => <Person name={nameOf(r.assigned_to)} /> },
   last_activity_at: { label: "Ultima interacțiune", sort: "last_activity_at", cell: (r) => <span className="whitespace-nowrap tabular-nums">{date(r.last_activity_at)}</span> },
   next_follow_up_at: { label: "Următorul follow-up", sort: "next_follow_up_at", cell: (r) => <FollowUp at={r.next_follow_up_at} overdue={r.follow_up_overdue} /> },
   estimated_value: { label: "Valoare estimată", sort: "estimated_value", right: true, cell: (r) => <span className="whitespace-nowrap tabular-nums">{money(r.estimated_value)}</span> },
   created_at: { label: "Data adăugării", sort: "created_at", cell: (r) => <span className="tabular-nums">{date(r.created_at)}</span> },
 };
-const DEFAULT = ["status", "opportunity_score", "city", "industry", "website", "phone", "assigned_to", "next_follow_up_at", "estimated_value",
+const DEFAULT = ["status", "opportunity_score", "city", "industry", "website", "phone", "next_follow_up_at", "estimated_value",
   "priority", "contact_name", "email", "source", "last_activity_at", "county", "created_at"].map((id) => ({ id, visible: true }));
 
 type ColumnPref = { id: string; visible: boolean };
@@ -70,7 +68,6 @@ export function LeadsTable({ rows, total, paging, columns: saved }: {
 }) {
   const router = useRouter();
   const params = useSearchParams();
-  const { nameOf } = useTeam();
   const dialogs = useDialogs();
   const [columns, setColumns] = React.useState(() => merge(saved));
   const pages = Math.max(1, Math.ceil(total / paging.size));
@@ -118,7 +115,7 @@ export function LeadsTable({ rows, total, paging, columns: saved }: {
                 <td className="sticky left-0 z-[1] max-w-64 border-b bg-card px-3 py-2.5 group-hover:bg-muted">
                   <Link href={`/leads/${r.id}`} className="block truncate font-medium hover:text-primary">{r.company_name}</Link>
                 </td>
-                {visible.map((c) => <td key={c.id} className={cn("border-b px-3 py-2.5 group-hover:bg-muted", COLUMNS[c.id]!.right && "text-right")}>{COLUMNS[c.id]!.cell(r, nameOf)}</td>)}
+                {visible.map((c) => <td key={c.id} className={cn("border-b px-3 py-2.5 group-hover:bg-muted", COLUMNS[c.id]!.right && "text-right")}>{COLUMNS[c.id]!.cell(r)}</td>)}
                 <td className="border-b px-2 group-hover:bg-muted">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-8" aria-label={`Acțiuni pentru ${r.company_name}`}><MoreHorizontal /></Button></DropdownMenuTrigger>

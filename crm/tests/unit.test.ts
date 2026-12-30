@@ -6,8 +6,8 @@ import { googlePlaces } from "@/lib/prospecting/google-places";
 import { leadSchema, parseAmount } from "@/lib/schemas";
 import { safeNext } from "@/lib/urls";
 
-const defaults = { source: "csv", assigned_to: "", no_website: false };
-const team = [{ id: "7a0d6a4e-6a5e-4a43-9c0e-0d6b3f1c2a11", name: "Mihai Popa", email: "mihai@x.ro", active: true }];
+const defaults = { source: "csv", no_website: false };
+const user = "7a0d6a4e-6a5e-4a43-9c0e-0d6b3f1c2a11";
 
 describe("format românesc", () => {
   it("ora României, vara și iarna", () => {
@@ -42,18 +42,18 @@ describe("CSV", () => {
     expect(autoMap(["Denumire firmă", "Localitate", "JUDEȚ", "Tel", "E-mail", "Site", "Altceva"])).toMatchObject({ company_name: "Denumire firmă", city: "Localitate", county: "JUDEȚ", phone: "Tel", email: "E-mail", website: "Site", notes: "" });
   });
   it("transformă un rând", () => {
-    const m = mapRow({ company_name: "Dental Ştefan", industry: "stomatologie", county: "jud. brasov", status: "contactat", priority: "Ridicată", assigned_to: "mihai popa", estimated_value: "2.500", verified_at: "5.12.2026", next_follow_up_at: "03.01.2027 14:30", phone: "'+40722000111" }, defaults, team);
+    const m = mapRow({ company_name: "Dental Ştefan", industry: "stomatologie", county: "jud. brasov", status: "contactat", priority: "Ridicată", estimated_value: "2.500", verified_at: "5.12.2026", next_follow_up_at: "03.01.2027 14:30", phone: "'+40722000111" }, defaults, user);
     expect(m.problems).toEqual([]);
-    expect(m.input).toMatchObject({ company_name: "Dental Ștefan", industry: "dental", county: "Brașov", status: "contacted", priority: "high", assigned_to: team[0]!.id, verified_at: "2026-12-05", next_follow_up_at: "2027-01-03T14:30", phone: "+40722000111", website_status: "unknown" });
+    expect(m.input).toMatchObject({ company_name: "Dental Ștefan", industry: "dental", county: "Brașov", status: "contacted", priority: "high", assigned_to: user, verified_at: "2026-12-05", next_follow_up_at: "2027-01-03T14:30", phone: "+40722000111", website_status: "unknown" });
     expect(leadSchema.safeParse(m.input).success).toBe(true);
   });
   it("raportează ce nu înțelege", () => {
-    const m = mapRow({ company_name: "X", status: "ceva", verified_at: "31.02.2026", assigned_to: "Nimeni" }, defaults, team);
-    expect(m.problems).toHaveLength(3);
+    const m = mapRow({ company_name: "X", status: "ceva", verified_at: "31.02.2026" }, defaults, user);
+    expect(m.problems).toHaveLength(2);
     expect(parseDay("31.02.2026")).toBeNull();
   });
   it("marchează lipsa website-ului numai la cerere", () => {
-    expect(mapRow({ company_name: "X" }, { ...defaults, no_website: true }, team).input.website_status).toBe("none");
+    expect(mapRow({ company_name: "X" }, { ...defaults, no_website: true }, user).input.website_status).toBe("none");
   });
   it("neutralizează formulele Excel", () => {
     expect(csvCell('=HYPERLINK("x")')).toBe(`"'=HYPERLINK(""x"")"`);

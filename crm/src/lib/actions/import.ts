@@ -11,7 +11,7 @@ import { requireSession } from "@/lib/session";
 
 const MAX = 250;
 const rowsSchema = z.array(z.partialRecord(z.enum(C.keys(IMPORT_FIELDS)), z.string().max(6000))).min(1).max(MAX);
-const defaultsSchema = z.object({ source: z.string().trim().min(1).max(100), assigned_to: z.union([z.literal(""), z.uuid()]), no_website: z.boolean() });
+const defaultsSchema = z.object({ source: z.string().trim().min(1).max(100), no_website: z.boolean() });
 
 export type RowCheck = {
   error: string | null;
@@ -21,9 +21,9 @@ export type RowCheck = {
 };
 
 async function check(rows: RawRow[], defaults: ImportDefaults) {
-  const { supabase, members } = await requireSession();
+  const { supabase, userId } = await requireSession();
   const mapped = rows.map((r) => {
-    const m = mapRow(r, defaults, members);
+    const m = mapRow(r, defaults, userId);
     const parsed = leadSchema.safeParse(m.input);
     const amount = parseAmount(m.won_value);
     const issue = parsed.success ? null : parsed.error.issues[0]!;

@@ -6,7 +6,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
       <div className="hidden flex-col justify-between bg-side p-10 text-side-foreground lg:flex">
         <Logo />
         <p className="max-w-xs font-display text-2xl leading-snug text-white">Fiecare firmă contactată, fiecare discuție, fiecare revenire. La un loc.</p>
-        <p className="text-xs">Aplicație internă. Accesul se face numai cu invitație.</p>
+        <p className="text-xs">Aplicație internă. Accesul se face cu nume și parolă.</p>
       </div>
       <div className="flex flex-col items-center justify-center px-4 py-10">
         <div className="w-full max-w-sm space-y-6">

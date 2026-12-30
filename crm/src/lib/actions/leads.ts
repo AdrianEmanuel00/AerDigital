@@ -56,13 +56,13 @@ const same = (a: unknown, b: unknown) => {
 
 /**
  * Salvează numai câmpurile schimbate de utilizator față de versiunea pe care a deschis-o.
- * Dacă între timp colegul a schimbat alte câmpuri, modificările se combină; dacă a schimbat aceleași câmpuri,
+ * Dacă între timp s-au schimbat alte câmpuri de pe alt dispozitiv, modificările se combină; dacă sunt aceleași câmpuri,
  * nu se scrie nimic și utilizatorul alege.
  */
 export async function updateLead(id: string, version: number, rawBase: LeadInput, raw: LeadInput): Promise<
-  Result | { ok: false; error?: undefined; conflict: { by: string; version: number; fields: { field: keyof LeadValues; theirs: unknown }[] } }
+  Result | { ok: false; error?: undefined; conflict: { version: number; fields: { field: keyof LeadValues; theirs: unknown }[] } }
 > {
-  const { supabase, members } = await requireSession();
+  const { supabase } = await requireSession();
   const parsed = leadSchema.safeParse(raw);
   if (!parsed.success) return invalid(parsed.error);
   const base = leadSchema.safeParse(rawBase);
@@ -85,8 +85,7 @@ export async function updateLead(id: string, version: number, rawBase: LeadInput
     if (!current) return fail("Lead-ul a fost șters între timp.");
     const clash = changed.filter((f) => !same(current[f], base.data[f]) && !same(current[f], parsed.data[f]));
     if (clash.length) {
-      const by = members.find((m) => m.id === current.updated_by)?.name ?? "Un coleg";
-      return { ok: false, conflict: { by, version: current.version, fields: clash.map((f) => ({ field: f, theirs: current[f] })) } };
+      return { ok: false, conflict: { version: current.version, fields: clash.map((f) => ({ field: f, theirs: current[f] })) } };
     }
     expected = current.version;
   }
@@ -104,17 +103,9 @@ export async function changeStatus(input: StatusChange): Promise<Result> {
   });
   if (error) return dbError(error);
   refresh();
-  if (data === "conflict") return fail("Colegul tău a mutat deja acest lead. Am actualizat etapa afișată.");
+  if (data === "conflict") return fail("Lead-ul a fost mutat deja de pe alt dispozitiv. Am actualizat etapa afișată.");
   if (data === "not_found") return fail("Lead-ul nu mai există.");
   return ok(undefined);
-}
-
-export async function assignLead(id: string, assignedTo: string | null): Promise<Result> {
-  const { supabase } = await requireSession();
-  const { data, error } = await supabase.from("leads").update({ assigned_to: assignedTo }).eq("id", id).select("id");
-  if (error) return dbError(error);
-  refresh();
-  return data.length ? ok(undefined) : fail("Lead-ul nu mai există.");
 }
 
 /** Marchează datele companiei ca verificate astăzi. */
@@ -129,7 +120,7 @@ export async function markVerified(id: string, day: string): Promise<Result> {
 
 export async function trashLead(id: string): Promise<Result> {
   const { supabase, isOwner } = await requireSession();
-  if (!isOwner) return fail("Numai Owner-ul poate șterge lead-uri.");
+  if (!isOwner) return fail("Contul nu poate șterge lead-uri.");
   const { error } = await supabase.from("leads").update({ deleted_at: new Date().toISOString() }).eq("id", id);
   if (error) return dbError(error);
   refresh();
@@ -138,7 +129,7 @@ export async function trashLead(id: string): Promise<Result> {
 
 export async function restoreLead(id: string): Promise<Result> {
   const { supabase, isOwner } = await requireSession();
-  if (!isOwner) return fail("Numai Owner-ul poate restaura lead-uri.");
+  if (!isOwner) return fail("Contul nu poate restaura lead-uri.");
   const { error } = await supabase.from("leads").update({ deleted_at: null }).eq("id", id);
   if (error) return dbError(error);
   refresh();

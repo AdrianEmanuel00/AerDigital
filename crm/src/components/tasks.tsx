@@ -4,8 +4,7 @@ import { MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { run, useDialogs, type LeadRef, type TaskRow } from "@/components/app/dialogs";
-import { useTeam } from "@/components/app/team-context";
-import { Avatar, PriorityLabel } from "@/components/bits";
+import { PriorityLabel } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -21,13 +20,11 @@ export function TaskList({ items, showLead = true }: { items: TaskItem[]; showLe
 }
 
 function TaskLine({ task: t, showLead }: { task: TaskItem; showLead: boolean }) {
-  const { nameOf } = useTeam();
   const dialogs = useDialogs();
   const [busy, start] = React.useTransition();
   const [done, setDone] = React.useOptimistic(t.status === "done");
   const set = (status: "todo" | "in_progress" | "done") =>
     start(async () => { setDone(status === "done"); await run(setTaskStatus(t.id, status)); });
-  const who = nameOf(t.assigned_to);
   return (
     <li className="flex items-start gap-3 py-2.5">
       <Checkbox className="mt-0.5" checked={done} disabled={busy} aria-label={`Finalizat: ${t.title}`} onCheckedChange={(v) => set(v === true ? "done" : "todo")} />
@@ -42,7 +39,6 @@ function TaskLine({ task: t, showLead }: { task: TaskItem; showLead: boolean }) 
         </p>
         {t.description && <p className="mt-0.5 line-clamp-2 whitespace-pre-wrap text-[13px] text-muted-foreground">{t.description}</p>}
       </div>
-      {who && <span title={who}><Avatar name={who} /><span className="sr-only">Responsabil: {who}</span></span>}
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="-my-1 size-8" aria-label={`Acțiuni pentru task-ul ${t.title}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">

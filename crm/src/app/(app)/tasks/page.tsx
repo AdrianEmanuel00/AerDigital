@@ -12,14 +12,12 @@ export const metadata: Metadata = { title: "Task-uri" };
 
 export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
   const params = await searchParams;
-  const { supabase, members, userId } = await requireSession();
-  const who = params.who === "all" ? "all" : (members.find((m) => m.id === params.who)?.id ?? userId);
+  const { supabase } = await requireSession();
   const status = typeof params.status === "string" && params.status in TASK_STATUS ? params.status : "";
   const kind = typeof params.kind === "string" && params.kind in TASK_KIND ? params.kind : "";
   const done = status === "done";
 
   let query = supabase.from("tasks").select(TASK_SELECT);
-  if (who !== "all") query = query.eq("assigned_to", who);
   query = status ? query.eq("status", status) : query.neq("status", "done");
   if (kind) query = query.eq("kind", kind);
   const { data, error } = await query.order(done ? "completed_at" : "due_at", { ascending: !done, nullsFirst: false }).limit(500);
@@ -36,14 +34,13 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
   return (
     <>
       <PageHeader title="Task-uri"><NewTaskButton lead={null} /></PageHeader>
-      <UrlFilters path="/tasks" values={{ who, status, kind }} filters={[
-        { key: "who", label: "Responsabil", options: { all: "Toată echipa", ...Object.fromEntries(members.map((m) => [m.id, m.id === userId ? `${m.name} (eu)` : m.name])) } },
+      <UrlFilters path="/tasks" values={{ status, kind }} filters={[
         { key: "status", label: "Status", empty: "Nefinalizate", options: TASK_STATUS },
         { key: "kind", label: "Tip", empty: "Toate tipurile", options: TASK_KIND },
       ]} />
       <div className="max-w-4xl space-y-4">
         {groups.filter(([, list]) => list.length).map(([title, list]) => <Panel key={title} title={`${title} (${list.length})`} bodyClassName="pt-1"><TaskList items={list} /></Panel>)}
-        {!items.length && <Panel><Empty>Niciun task aici. Task-urile create din pagina unui lead apar automat la responsabil.</Empty></Panel>}
+        {!items.length && <Panel><Empty>Niciun task aici. Task-urile create din pagina unui lead apar automat și aici.</Empty></Panel>}
       </div>
     </>
   );

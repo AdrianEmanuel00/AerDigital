@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LeadPresence } from "@/components/app/realtime";
-import { Empty, Panel, Person, PriorityLabel, Score } from "@/components/bits";
+import { Empty, Panel, PriorityLabel, Score } from "@/components/bits";
 import { Contacts, FeedbackDelete, LeadActions, NewTaskButton, StatusSelect, VerifyButton } from "@/components/leads/detail";
 import { FollowUp } from "@/components/leads/table";
 import { TaskList } from "@/components/tasks";
@@ -30,7 +30,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
   const { id } = await params;
   const { tab: rawTab } = await searchParams;
   const tab: Tab = typeof rawTab === "string" && rawTab in TABS ? (rawTab as Tab) : "overview";
-  const { supabase, userId, isOwner, members } = await requireSession();
+  const { supabase, userId, isOwner } = await requireSession();
   if (!isId(id)) notFound();
 
   const [lead, contacts, timeline, feedback, tasks] = await Promise.all([
@@ -43,7 +43,6 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
   if (lead.error) throw new Error(lead.error.message);
   const l = lead.data;
   if (!l) notFound();
-  const names = Object.fromEntries(members.map((m) => [m.id, m.name]));
   const items = toTaskItems(tasks.data);
   const openTasks = items.filter((t) => t.status !== "done");
   const ref = { id: l.id, company_name: l.company_name, status: l.status, estimated_value: l.estimated_value, assigned_to: l.assigned_to };
@@ -52,7 +51,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
 
   return (
     <>
-      <LeadPresence leadId={id} userId={userId} names={names} />
+      <LeadPresence leadId={id} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[13px] text-muted-foreground"><Link href="/leads" className="hover:underline">Lead-uri</Link> / {C.label(C.INDUSTRY, l.industry)}</p>
@@ -62,11 +61,10 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
         <LeadActions lead={ref} phone={l.phone} canDelete={isOwner} />
       </div>
 
-      <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-3 xl:grid-cols-6">
+      <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-3 xl:grid-cols-5">
         {[
           ["Status", <StatusSelect key="s" lead={ref} />],
           ["Scor", <Score key="sc" value={l.opportunity_score} manual={l.score_manual !== null} className="text-base" />],
-          ["Responsabil", <Person key="p" name={names[l.assigned_to ?? ""]} />],
           [l.status === "won" ? "Contract" : "Valoare estimată", <span key="v" className="font-medium tabular-nums">{money(l.status === "won" ? l.won_value : l.estimated_value)}</span>],
           ["Următorul follow-up", <FollowUp key="f" at={l.next_follow_up_at} overdue={overdue} />],
           ["Următoarea acțiune", <span key="n" className="break-words">{l.next_step ?? "—"}</span>],
@@ -116,30 +114,29 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
                 ["Link sursă", <Ext key="u" href={l.source_url} />],
                 ["Identificat la", date(l.discovered_at)],
                 ["Verificat la", l.verified_at ? date(l.verified_at) : <span key="v" className="text-warn">Neverificat</span>],
-                ["Adăugat de", `${names[l.created_by ?? ""] ?? "Sistem"}, ${dateTime(l.created_at)}`],
-                ["Ultima modificare", `${names[l.updated_by ?? ""] ?? "Sistem"}, ${dateTime(l.updated_at)}`],
+                ["Adăugat la", dateTime(l.created_at)],
+                ["Ultima modificare", dateTime(l.updated_at)],
               ]} />
               {l.notes && <p className="mt-4 whitespace-pre-wrap break-words border-t pt-3">{l.notes}</p>}
             </Panel>
           </div>
           <div className="space-y-4">
             <Panel title="De ce acest scor">
-              <ScoreBreakdown items={l.score_explanation as { key: string; points: number }[]} auto={l.score_auto} manual={l.score_manual}
-                by={names[l.score_manual_by ?? ""]} at={l.score_manual_at} />
+              <ScoreBreakdown items={l.score_explanation as { key: string; points: number }[]} auto={l.score_auto} manual={l.score_manual} at={l.score_manual_at} />
             </Panel>
             <Panel title="Persoane de contact" bodyClassName="pt-1"><Contacts leadId={id} contacts={contacts.data ?? []} /></Panel>
             {l.status === "lost" && (
               <Panel title="De ce l-am pierdut"><p className="font-medium">{C.label(C.LOST_REASON, l.lost_reason)}</p>{l.lost_reason_details && <p className="mt-1 text-muted-foreground">{l.lost_reason_details}</p>}</Panel>
             )}
             <Panel title="Ultimele activități" action={<Link href={`/leads/${id}?tab=activity`} className="text-[13px] font-medium text-primary hover:underline">Tot istoricul</Link>}>
-              <Timeline items={timeline.data ?? []} names={names} compact />
+              <Timeline items={timeline.data ?? []} compact />
             </Panel>
           </div>
         </div>
       )}
       {tab === "activity" && (
         <Panel className="max-w-3xl">
-          <Timeline items={timeline.data ?? []} names={names} />
+          <Timeline items={timeline.data ?? []} />
           {(timeline.count ?? 0) > 300 && <p className="mt-4 text-muted-foreground">Sunt afișate ultimele 300 din {timeline.count} evenimente. Restul se văd în pagina Activitate.</p>}
         </Panel>
       )}
@@ -149,7 +146,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/lea
             <Panel key={f.id} bodyClassName="space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div><h2 className="font-semibold">{C.label(C.OUTCOME, f.outcome)}</h2>
-                  <p className="text-[13px] text-muted-foreground">{C.label(C.ACTIVITY_TYPE, f.type)} · {names[f.created_by ?? ""] ?? "Sistem"} · {dateTime(f.happened_at)}</p></div>
+                  <p className="text-[13px] text-muted-foreground">{C.label(C.ACTIVITY_TYPE, f.type)} · {dateTime(f.happened_at)}</p></div>
                 {(f.created_by === userId || isOwner) && <FeedbackDelete id={f.id} />}
               </div>
               <Facts rows={[

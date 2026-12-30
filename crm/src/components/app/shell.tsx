@@ -1,29 +1,27 @@
 "use client";
 
 import {
-  Activity, BarChart3, Bell, Building2, CheckSquare, KanbanSquare, LayoutDashboard, LogOut, Menu, Moon, Plus, Radar, Search, Settings, Sun, Users,
+  Activity, BarChart3, Bell, Building2, CheckSquare, CircleUser, KanbanSquare, LayoutDashboard, LogOut, Menu, Moon, Plus, Radar, Search, Settings, Sun,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import * as React from "react";
-import { Avatar, StatusBadge } from "@/components/bits";
+import { StatusBadge } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { logout } from "@/lib/actions/auth";
 import { searchLeads, type SearchHit } from "@/lib/actions/leads";
 import { markNotificationsRead } from "@/lib/actions/work";
-import { ROLE } from "@/lib/constants";
 import { dateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { run, useDialogs } from "./dialogs";
 import { Logo } from "./logo";
 import { useLive } from "./realtime";
-import { useTeam } from "./team-context";
 
 const NAV = [
   [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }],
@@ -38,7 +36,6 @@ const NAV = [
     { href: "/reports", label: "Rapoarte", icon: BarChart3 },
   ],
   [
-    { href: "/team", label: "Echipă", icon: Users },
     { href: "/settings", label: "Setări", icon: Settings },
   ],
 ];
@@ -73,27 +70,12 @@ function Nav({ overdue, onNavigate }: { overdue: number; onNavigate?: () => void
   );
 }
 
-function Team() {
-  const { members, userId } = useTeam();
-  const { people, connected } = useLive();
+function LiveStatus() {
+  const { connected } = useLive();
   return (
-    <div className="border-t border-side-border px-5 py-4 text-[13px]">
-      <ul className="space-y-2">
-        {members.filter((m) => m.active).map((m) => {
-          const online = people.some((p) => p.user_id === m.id);
-          return (
-            <li key={m.id} className="flex items-center gap-2">
-              <Avatar name={m.name} online={online} />
-              <span className="truncate">{m.name}{m.id === userId && " (tu)"}</span>
-              <span className="sr-only">{online ? "online" : "offline"}</span>
-            </li>
-          );
-        })}
-      </ul>
-      <p role="status" className={cn("mt-3 text-xs", connected ? "opacity-70" : "text-amber-300")}>
-        {connected ? "Sincronizat în timp real" : "Se conectează…"}
-      </p>
-    </div>
+    <p role="status" className={cn("border-t border-side-border px-5 py-4 text-xs", connected ? "opacity-70" : "text-amber-300")}>
+      {connected ? "Sincronizat în timp real" : "Se conectează…"}
+    </p>
   );
 }
 
@@ -183,7 +165,7 @@ function Notifications({ items, unread }: { items: Notification[]; unread: numbe
           {unread > 0 && <button className="text-[13px] text-primary hover:underline" onClick={() => void run(markNotificationsRead("all"))}>Marchează toate citite</button>}
         </div>
         <ul className="max-h-[60vh] overflow-y-auto p-1">
-          {items.length === 0 && <li className="px-2.5 py-4 text-muted-foreground">Nicio notificare. Aici apar termenele, alocările și modificările făcute de colegul tău.</li>}
+          {items.length === 0 && <li className="px-2.5 py-4 text-muted-foreground">Nicio notificare. Aici apar task-urile și revenirile ajunse la termen.</li>}
           {items.map((n) => (
             <li key={n.id}>
               <Link
@@ -208,18 +190,16 @@ function Notifications({ items, unread }: { items: Notification[]; unread: numbe
 export function Shell({ children, notifications, unread, overdue }: {
   children: React.ReactNode; notifications: Notification[]; unread: number; overdue: number;
 }) {
-  const { members, userId } = useTeam();
   const { setTheme, resolvedTheme } = useTheme();
   const dialogs = useDialogs();
   const [menu, setMenu] = React.useState(false);
-  const me = members.find((m) => m.id === userId);
   return (
     <div className="min-h-dvh lg:pl-56">
       <a href="#continut" className="sr-only z-50 rounded bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:left-2 focus:top-2">Sari la conținut</a>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col bg-side text-side-foreground lg:flex">
         <Link href="/dashboard" className="flex h-14 items-center px-5"><Logo /></Link>
         <Nav overdue={overdue} />
-        <Team />
+        <LiveStatus />
       </aside>
       <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-card px-3 sm:px-5">
         <Sheet open={menu} onOpenChange={setMenu}>
@@ -227,7 +207,7 @@ export function Shell({ children, notifications, unread, overdue }: {
           <SheetContent side="left" aria-describedby={undefined} className="flex w-64 flex-col gap-0 border-side-border bg-side p-0 text-side-foreground">
             <SheetTitle className="flex h-14 items-center px-5"><Logo /></SheetTitle>
             <Nav overdue={overdue} onNavigate={() => setMenu(false)} />
-            <Team />
+            <LiveStatus />
           </SheetContent>
         </Sheet>
         <GlobalSearch />
@@ -242,18 +222,13 @@ export function Shell({ children, notifications, unread, overdue }: {
           </DropdownMenu>
           <Notifications items={notifications} unread={unread} />
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Contul meu"><Avatar name={me?.name ?? "?"} className="size-7" /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Meniul aplicației"><CircleUser className="size-5" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>
-                <span className="block truncate">{me?.name}</span>
-                <span className="block truncate text-xs font-normal text-muted-foreground">{me?.email} · {me && ROLE[me.role]}</span>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
                 <Sun className="mr-2 hidden size-4 dark:block" /><Moon className="mr-2 size-4 dark:hidden" />Schimbă tema
               </DropdownMenuItem>
               <DropdownMenuItem asChild><Link href="/settings"><Settings className="mr-2 size-4" />Setări și parolă</Link></DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void logout()}><LogOut className="mr-2 size-4" />Ieși din cont</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void logout()}><LogOut className="mr-2 size-4" />Ieși de pe acest dispozitiv</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

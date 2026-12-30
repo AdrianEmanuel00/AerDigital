@@ -161,7 +161,6 @@ export const TASK_STATUS = { todo: "De făcut", in_progress: "În lucru", done: 
 
 export const CONTACT_METHOD = { phone: "Telefon", email: "Email", whatsapp: "WhatsApp", social: "Social media" } as const;
 
-export const ROLE = { owner: "Owner", member: "Partener" } as const;
 
 export const DUPLICATE_REASON: Labels = {
   name: "același nume",

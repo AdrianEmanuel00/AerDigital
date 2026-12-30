@@ -65,7 +65,7 @@ export async function saveTask(target: { id: string; version: number } | null, l
     if (error) return dbError(error);
     if (!data.length) {
       refresh();
-      return fail("Task-ul a fost modificat sau șters între timp de colegul tău. Închide fereastra și redeschide task-ul ca să vezi versiunea nouă.");
+      return fail("Task-ul a fost modificat sau șters între timp de pe alt dispozitiv. Închide fereastra și redeschide task-ul ca să vezi versiunea nouă.");
     }
   }
   refresh();

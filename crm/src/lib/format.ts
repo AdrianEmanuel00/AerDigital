@@ -33,9 +33,6 @@ export const dayStart = (offset = 0) => fromLocalInput(`${format(addDays(TZDate.
 /** Peste `days` zile la ora dată, pentru <input type="datetime-local">. */
 export const inDays = (days: number, hour = "10:00") => `${format(addDays(TZDate.tz(TZ), days), "yyyy-MM-dd")}T${hour}`;
 
-export const initials = (name: string) =>
-  name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
-
 /** Link extern sigur: numai http(s). */
 export function externalHref(value: string | null | undefined): string | null {
   if (!value) return null;

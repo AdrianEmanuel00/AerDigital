@@ -18,7 +18,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const from = (paging.page - 1) * paging.size;
   const query = applyFilters(
     supabase.from("leads_list").select(
-      "id, company_name, industry, city, county, website, website_status, phone, email, contact_name, source, opportunity_score, score_manual, priority, status, assigned_to, last_activity_at, next_follow_up_at, follow_up_overdue, estimated_value, created_at",
+      "id, company_name, industry, city, county, website, website_status, phone, email, contact_name, source, opportunity_score, score_manual, priority, status, last_activity_at, next_follow_up_at, follow_up_overdue, estimated_value, created_at",
       { count: "exact" },
     ), filters,
   ).order(paging.sort, { ascending: paging.dir === "asc", nullsFirst: false }).order("id").range(from, from + paging.size - 1);

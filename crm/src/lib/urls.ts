@@ -1,10 +1,7 @@
-/** Adresa publică a aplicației: din configurare sau, implicit, din cererea curentă. */
-export function siteUrl(h: Headers) {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "");
-  if (configured) return configured;
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  return `${h.get("x-forwarded-proto") ?? (/^(localhost|127\.)/.test(host) ? "http" : "https")}://${host}`;
-}
+import { fold } from "@/lib/format";
+
+/** Contul din spatele numelui comun. Oglindește private.set_shared_access din baza de date. */
+export const loginEmail = (name: string) => `${fold(name).replace(/[^a-z0-9]/g, "")}@crm.invalid`;
 
 /** Numai căi interne, ca linkul de login să nu poată redirecționa către alt site. */
 export function safeNext(next: unknown) {

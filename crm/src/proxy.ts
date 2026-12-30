@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { publicEnv } from "@/lib/env";
 
-const PUBLIC = ["/login", "/forgot-password", "/invite", "/auth"];
+const PUBLIC = "/login";
 
 /**
  * Reîmprospătează sesiunea și trimite vizitatorii neautentificați la login.
@@ -25,7 +25,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const { pathname, search } = request.nextUrl;
 
-  if (!data?.claims && !PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+  if (!data?.claims && pathname !== PUBLIC) {
     const login = new URL("/login", request.url);
     if (pathname !== "/") login.searchParams.set("next", pathname + search);
     return NextResponse.redirect(login);

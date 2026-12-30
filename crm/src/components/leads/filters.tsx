@@ -3,7 +3,6 @@
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { useTeam } from "@/components/app/team-context";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,11 +14,10 @@ import type { LeadFilters } from "@/lib/lead-filters";
 type Key = keyof LeadFilters;
 const TIERS = { hot: "HOT (70–100)", warm: "WARM (40–69)", low: "LOW (0–39)" };
 
-/** Filtrele stau în URL: rămân la refresh și pot fi trimise colegului ca link. */
+/** Filtrele stau în URL: rămân la refresh și pot fi trimise ca link. */
 export function LeadFiltersBar({ filters, facets }: { filters: LeadFilters; facets: Record<"cities" | "counties" | "industries" | "sources", string[]> | null }) {
   const router = useRouter();
   const params = useSearchParams();
-  const team = useTeam();
   const [q, setQ] = React.useState(filters.q ?? "");
   const [seen, setSeen] = React.useState(filters.q);
   if (seen !== filters.q) { setSeen(filters.q); setQ(filters.q ?? ""); }
@@ -38,7 +36,6 @@ export function LeadFiltersBar({ filters, facets }: { filters: LeadFilters; face
     Object.fromEntries((codes ?? []).map((c) => [c, C.label(map, c)] as const).sort((a, b) => a[1].localeCompare(b[1], "ro")));
   const options: Record<Exclude<Key, "q">, { label: string; values: Record<string, string> }> = {
     status: { label: "Status", values: C.STATUS },
-    assigned: { label: "Responsabil", values: { none: "Nealocat", ...team.options() } },
     tier: { label: "Scor oportunitate", values: TIERS },
     priority: { label: "Prioritate", values: C.PRIORITY },
     industry: { label: "Domeniu", values: named(facets?.industries, C.INDUSTRY) },
@@ -60,7 +57,6 @@ export function LeadFiltersBar({ filters, facets }: { filters: LeadFilters; face
             type="search" value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) set({ q: "" }); }} onBlur={() => q.trim() !== (filters.q ?? "") && set({ q: q.trim() })} />
         </form>
         <NativeSelect aria-label="Status" empty="Orice status" options={C.STATUS} value={filters.status ?? ""} onChange={(e) => set({ status: e.target.value })} wrapperClassName="w-44 max-sm:hidden" />
-        <NativeSelect aria-label="Responsabil" empty="Orice responsabil" options={options.assigned.values} value={filters.assigned ?? ""} onChange={(e) => set({ assigned: e.target.value })} wrapperClassName="w-44 max-sm:hidden" />
         <Popover>
           <PopoverTrigger asChild><Button variant="outline"><SlidersHorizontal />Filtre{chips.length > 0 && ` (${chips.length})`}</Button></PopoverTrigger>
           <PopoverContent align="start" className="grid max-h-[70vh] w-[min(520px,calc(100vw-1.5rem))] gap-3 overflow-y-auto sm:grid-cols-2">

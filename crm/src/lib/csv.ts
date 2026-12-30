@@ -3,7 +3,7 @@ import { fold } from "@/lib/format";
 import { emptyLead } from "@/lib/lead-input";
 import { LEAD_FIELD, type NewLeadInput } from "@/lib/schemas";
 
-/** Câmpurile care pot fi importate. Exportul folosește aceleași etichete, deci un fișier exportat se poate reimporta. */
+/** Câmpurile care pot fi importate; alocarea este automată, la contul comun. Exportul folosește aceleași etichete, deci un fișier exportat se poate reimporta. */
 export const IMPORT_FIELDS = {
   ...LEAD_FIELD,
   status: "Status",
@@ -29,7 +29,6 @@ const ALIASES: Partial<Record<ImportField, string[]>> = {
   source_url: ["url sursa", "source url"],
   notes: ["note", "notite", "comentarii", "notes", "mentiuni"],
   estimated_value: ["valoare", "buget", "value", "valoare estimata (ron)"],
-  assigned_to: ["responsabil email", "owner"],
   contact_name: ["contact", "nume contact", "contact name", "administrator"],
   contact_position: ["functie", "pozitie"],
   next_follow_up_at: ["follow-up", "follow up", "revenire", "urmatorul contact"],
@@ -86,14 +85,14 @@ export function parseDay(v: string): string | null {
   return !Number.isNaN(t.getTime()) && t.toISOString().startsWith(iso) ? iso : null;
 }
 
-export type ImportDefaults = { source: string; assigned_to: string; no_website: boolean };
+export type ImportDefaults = { source: string; no_website: boolean };
 export type Mapped = { input: NewLeadInput; lost_reason: string | null; won_value: string; problems: string[] };
 
 /** Transformă un rând din fișier în valorile formularului. Ce nu poate fi interpretat este raportat, nu ghicit. */
-export function mapRow(raw: RawRow, defaults: ImportDefaults, members: { id: string; name: string; email: string; active: boolean }[]): Mapped {
+export function mapRow(raw: RawRow, defaults: ImportDefaults, userId: string): Mapped {
   const problems: string[] = [];
   const v = Object.fromEntries((Object.keys(IMPORT_FIELDS) as ImportField[]).map((f) => [f, clean(raw[f])])) as Record<ImportField, string>;
-  const input = emptyLead(defaults.assigned_to);
+  const input = emptyLead(userId);
   const code = <T extends string>(f: ImportField, map: Record<string, string>, fallback: T): T => {
     if (!v[f]) return fallback;
     const c = codeOf(map, v[f]);
@@ -126,11 +125,6 @@ export function mapRow(raw: RawRow, defaults: ImportDefaults, members: { id: str
   const follow = day("next_follow_up_at");
   const hour = /(\d{2}):(\d{2})/.exec(v.next_follow_up_at)?.[0] ?? "10:00";
   input.next_follow_up_at = follow && `${follow}T${hour}`;
-  if (v.assigned_to) {
-    const m = members.find((x) => x.active && (key(x.name) === key(v.assigned_to) || x.email === v.assigned_to.toLowerCase()));
-    if (m) input.assigned_to = m.id;
-    else problems.push(`Responsabil: „${v.assigned_to}” nu este în echipă`);
-  }
   const lost = input.status === "lost" ? code("lost_reason", C.LOST_REASON, "other") : null;
   return { input, lost_reason: lost, won_value: v.won_value, problems };
 }

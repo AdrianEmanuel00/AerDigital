@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Controller, useForm, useWatch, type Path } from "react-hook-form";
 import { toast } from "sonner";
-import { useTeam } from "@/components/app/team-context";
 import { Panel, StatusBadge } from "@/components/bits";
 import { Chips, Field } from "@/components/field";
 import {
@@ -23,12 +22,11 @@ import { dateTime } from "@/lib/format";
 import { fieldToInput } from "@/lib/lead-input";
 import { LEAD_FIELD, leadSchema, newLeadSchema, type LeadInput, type LeadValues, type NewLeadInput } from "@/lib/schemas";
 
-type Conflict = { by: string; version: number; fields: { field: keyof LeadValues; theirs: unknown }[] };
+type Conflict = { version: number; fields: { field: keyof LeadValues; theirs: unknown }[] };
 type Props = { initial: NewLeadInput; lead?: { id: string; version: number } };
 
 export function LeadForm({ initial, lead }: Props) {
   const router = useRouter();
-  const team = useTeam();
   const form = useForm<NewLeadInput>({
     // la editare, etapa și persoana de contact se schimbă din pagina lead-ului
     resolver: zodResolver(lead ? (leadSchema as unknown as typeof newLeadSchema) : newLeadSchema, undefined, { raw: true }),
@@ -87,7 +85,7 @@ export function LeadForm({ initial, lead }: Props) {
     }
   }
 
-  /** Aplică alegerile și salvează din nou, pornind de la versiunea colegului pentru câmpurile disputate. */
+  /** Aplică alegerile și salvează din nou, pornind de la versiunea salvată pentru câmpurile disputate. */
   function resolveConflict() {
     if (!conflict) return;
     const values = { ...base.values } as Record<string, unknown>;
@@ -103,7 +101,6 @@ export function LeadForm({ initial, lead }: Props) {
   const show = (field: keyof LeadValues, v: unknown) => {
     const maps: Partial<Record<keyof LeadValues, Record<string, string>>> = {
       priority: C.PRIORITY, website_status: C.WEBSITE_STATUS, industry: C.INDUSTRY, source: C.SOURCE, website_issues: C.WEBSITE_ISSUES,
-      assigned_to: team.options(v as string),
     };
     if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)) return "gol";
     if (typeof v === "boolean") return v ? "Da" : "Nu";
@@ -114,7 +111,7 @@ export function LeadForm({ initial, lead }: Props) {
   const err = (k: keyof NewLeadInput) => (errors[k] as { message?: string } | undefined)?.message;
   const text = (k: keyof NewLeadInput, props: React.ComponentProps<"input"> & { hint?: string; check?: boolean; className?: string } = {}) => {
     const { hint, check, className, ...rest } = props;
-    const label = LEAD_FIELD[k as keyof LeadValues] ?? { contact_name: "Persoană de contact", contact_position: "Funcție" }[k as string] ?? k;
+    const label = LEAD_FIELD[k as keyof typeof LEAD_FIELD] ?? { contact_name: "Persoană de contact", contact_position: "Funcție" }[k as string] ?? k;
     return (
       <Field label={label} error={err(k)} hint={hint} required={k === "company_name"} className={className}>
         <Input {...rest} {...register(k as "city", check ? { onBlur: lookup } : undefined)} />
@@ -172,7 +169,6 @@ export function LeadForm({ initial, lead }: Props) {
       <Panel title="Vânzare" bodyClassName="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {!lead && <Field label="Status" error={err("status")}><NativeSelect options={Object.fromEntries(Object.entries(C.STATUS).filter(([k]) => k !== "lost"))} {...register("status")} /></Field>}
         <Field label="Prioritate"><NativeSelect options={C.PRIORITY} {...register("priority")} /></Field>
-        <Field label="Responsabil"><NativeSelect empty="Nealocat" options={team.options(initial.assigned_to)} {...register("assigned_to")} /></Field>
         {text("estimated_value", { inputMode: "decimal", placeholder: "ex. 3500", hint: "În RON." })}
         {text("next_follow_up_at", { type: "datetime-local" })}
         {text("next_step", { placeholder: "ex. sună după ora 14" })}
@@ -207,20 +203,20 @@ export function LeadForm({ initial, lead }: Props) {
       <AlertDialog open={conflict !== null} onOpenChange={(v) => !v && setConflict(null)}>
         <AlertDialogContent className="max-w-2xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>{conflict?.by} a modificat aceleași câmpuri</AlertDialogTitle>
-            <AlertDialogDescription>Alege ce păstrăm. Celelalte modificări ale voastre se combină automat.</AlertDialogDescription>
+            <AlertDialogTitle>Aceleași câmpuri au fost modificate între timp</AlertDialogTitle>
+            <AlertDialogDescription>Alege ce păstrăm. Celelalte modificări se combină automat.</AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-3">
             {conflict?.fields.map(({ field, theirs }) => (
               <fieldset key={field} className="space-y-1.5">
-                <legend className="text-[13px] font-medium">{LEAD_FIELD[field]}</legend>
+                <legend className="text-[13px] font-medium">{LEAD_FIELD[field as keyof typeof LEAD_FIELD]}</legend>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {[true, false].map((own) => {
                     const raw = getValues(field as keyof NewLeadInput);
                     return (
                       <label key={String(own)} className="flex items-start gap-2 rounded-md border p-2.5 has-checked:border-primary has-checked:bg-accent">
                         <input type="radio" name={`c-${field}`} checked={mine[field] === own} onChange={() => setMine((m) => ({ ...m, [field]: own }))} className="mt-0.5 accent-primary" />
-                        <span className="min-w-0"><span className="block text-xs text-muted-foreground">{own ? "Valoarea ta" : `Valoarea lui ${conflict.by}`}</span>
+                        <span className="min-w-0"><span className="block text-xs text-muted-foreground">{own ? "Valoarea scrisă aici" : "Valoarea salvată de pe alt dispozitiv"}</span>
                           <span className="block break-words">{own ? (field === "next_follow_up_at" ? String(raw || "gol").replace("T", " ") : show(field, raw)) : show(field, theirs)}</span></span>
                       </label>
                     );

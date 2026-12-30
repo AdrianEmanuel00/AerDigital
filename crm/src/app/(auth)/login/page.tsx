@@ -1,24 +1,24 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AuthForm } from "@/components/app/auth-form";
 import { login } from "@/lib/actions/auth";
 
-export const metadata: Metadata = { title: "Autentificare" };
+export const metadata: Metadata = { title: "Acces" };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { next, error } = await searchParams;
+  const { next } = await searchParams;
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Autentificare</h1>
-      {error && <p role="alert" className="text-bad">Linkul a expirat, a fost deja folosit sau a fost deschis în alt browser. Cere unul nou.</p>}
+      <div className="space-y-1.5">
+        <h1 className="text-2xl font-semibold tracking-tight">Intră în CRM</h1>
+        <p className="text-muted-foreground">Numele și parola se cer o singură dată pe acest dispozitiv.</p>
+      </div>
       <AuthForm
-        action={login} submit="Intră în cont" hidden={typeof next === "string" ? { next } : undefined}
+        action={login} submit="Intră" hidden={typeof next === "string" ? { next } : undefined}
         fields={[
-          { name: "email", label: "Email", type: "email", autoComplete: "email" },
+          { name: "name", label: "Nume", autoComplete: "username" },
           { name: "password", label: "Parola", type: "password", autoComplete: "current-password" },
         ]}
       />
-      <Link href="/forgot-password" className="text-[13px] text-muted-foreground underline underline-offset-4 hover:text-foreground">Ai uitat parola?</Link>
     </>
   );
 }

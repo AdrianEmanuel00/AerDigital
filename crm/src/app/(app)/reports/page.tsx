@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Bars } from "@/components/bars";
-import { Empty, PageHeader, Panel, Person } from "@/components/bits";
+import { Empty, PageHeader, Panel } from "@/components/bits";
 import { UrlFilters } from "@/components/url-filters";
 import { INDUSTRY, SOURCE, label } from "@/lib/constants";
 import { date, dayStart, fromLocalInput, money, num, percent, today } from "@/lib/format";
@@ -14,9 +14,8 @@ type Row = { key: string; leads: number; contacted: number; replied: number; won
 
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
   const params = await searchParams;
-  const { supabase, members } = await requireSession();
+  const { supabase } = await requireSession();
   const period = typeof params.period === "string" && params.period in PERIODS ? (params.period as keyof typeof PERIODS) : "30";
-  const who = members.find((m) => m.id === params.who)?.id;
   const now = today();
   const first = isDay(params.from) ? params.from : now.slice(0, 8) + "01";
   const last = isDay(params.to) ? params.to : now;
@@ -27,44 +26,37 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
 
   const [users, sources, industries] = await Promise.all([
     supabase.rpc("report_users", { p_from: from, p_to: to }),
-    supabase.rpc("report_breakdown", { p_dimension: "source", p_from: from, p_to: to, p_user: who }),
-    supabase.rpc("report_breakdown", { p_dimension: "industry", p_from: from, p_to: to, p_user: who }),
+    supabase.rpc("report_breakdown", { p_dimension: "source", p_from: from, p_to: to }),
+    supabase.rpc("report_breakdown", { p_dimension: "industry", p_from: from, p_to: to }),
   ]);
   const failed = users.error ?? sources.error ?? industries.error;
   if (failed) throw new Error(failed.message);
-  const people = users.data!.filter((r) => (who ? r.user_id === who : true));
-  const sum = (k: "leads_found" | "calls" | "contacted" | "positive" | "meetings" | "proposals" | "won" | "lost" | "won_value") => people.reduce((s, r) => s + Number(r[k]), 0);
+  const sum = (k: "leads_found" | "calls" | "contacted" | "positive" | "meetings" | "proposals" | "won" | "lost" | "won_value") => users.data!.reduce((s, r) => s + Number(r[k]), 0);
   const metrics = [
     ["leads_found", "Lead-uri găsite"], ["calls", "Apeluri"], ["contacted", "Firme contactate"], ["positive", "Răspunsuri pozitive"], ["meetings", "Întâlniri programate"],
     ["proposals", "Oferte trimise"], ["won", "Contracte câștigate"], ["lost", "Contracte pierdute"],
   ] as const;
-  const nameOf = (id: string) => members.find((m) => m.id === id)?.name;
 
   return (
     <>
       <PageHeader title="Rapoarte" description={period === "all" ? "De la început până azi" : `${date(from)} – ${date(new Date(Date.parse(to) - 1).toISOString())}`} />
-      <UrlFilters path="/reports" values={{ period, who: who ?? "", from: first, to: last }} filters={[
+      <UrlFilters path="/reports" values={{ period, from: first, to: last }} filters={[
         { key: "period", label: "Perioada", options: PERIODS },
         ...(period === "custom" ? [{ key: "from", label: "De la", type: "date" as const }, { key: "to", label: "Până la", type: "date" as const }] : []),
-        { key: "who", label: "Utilizator", empty: "Toată echipa", options: Object.fromEntries(members.map((m) => [m.id, m.name])) },
       ]} />
       <div className="space-y-4">
-        <Panel title="Pe utilizator" bodyClassName="overflow-x-auto pt-1">
+        <Panel title="Rezultate" className="max-w-2xl" bodyClassName="pt-1">
           <table className="w-full tabular-nums">
-            <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-2 pr-4 font-medium">Indicator</th>
-              {people.map((r) => <th key={r.user_id} className="px-3 text-right font-medium"><Person name={nameOf(r.user_id)} /></th>)}{people.length > 1 && <th className="pl-3 text-right font-medium">Total</th>}</tr></thead>
+            <thead className="sr-only"><tr><th>Indicator</th><th>Total</th></tr></thead>
             <tbody>
-              {metrics.map(([k, l]) => (
-                <tr key={k} className="border-t"><th scope="row" className="whitespace-nowrap py-2 pr-4 text-left font-normal">{l}</th>
-                  {people.map((r) => <td key={r.user_id} className="px-3 text-right">{num(Number(r[k]))}</td>)}{people.length > 1 && <td className="pl-3 text-right font-semibold">{num(sum(k))}</td>}</tr>
-              ))}
-              <tr className="border-t"><th scope="row" className="py-2 pr-4 text-left font-normal">Rata de conversie (din lead-urile închise)</th>
-                {people.map((r) => <td key={r.user_id} className="px-3 text-right">{percent(Number(r.won), Number(r.won) + Number(r.lost))}</td>)}{people.length > 1 && <td className="pl-3 text-right font-semibold">{percent(sum("won"), sum("won") + sum("lost"))}</td>}</tr>
-              <tr className="border-t"><th scope="row" className="py-2 pr-4 text-left font-normal">Valoarea contractelor câștigate</th>
-                {people.map((r) => <td key={r.user_id} className="whitespace-nowrap px-3 text-right">{money(r.won_value)}</td>)}{people.length > 1 && <td className="whitespace-nowrap pl-3 text-right font-semibold">{money(sum("won_value"))}</td>}</tr>
+              {[
+                ...metrics.map(([k, l]) => [l, num(sum(k))] as const),
+                ["Rata de conversie (din lead-urile închise)", percent(sum("won"), sum("won") + sum("lost"))] as const,
+                ["Valoarea contractelor câștigate", money(sum("won_value"))] as const,
+              ].map(([l, v]) => <tr key={l} className="border-t first:border-t-0"><th scope="row" className="py-2 pr-4 text-left font-normal">{l}</th><td className="whitespace-nowrap text-right font-semibold">{v}</td></tr>)}
             </tbody>
           </table>
-          <p className="mt-3 text-xs text-muted-foreground">Contractele sunt atribuite responsabilului lead-ului. Întâlnirile, ofertele și firmele contactate se numără o singură dată pe lead.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Întâlnirile, ofertele și firmele contactate se numără o singură dată pe lead.</p>
         </Panel>
         <div className="grid gap-4 xl:grid-cols-2">
           <Breakdown title="Pe sursa lead-urilor" rows={sources.data as Row[]} labels={SOURCE} />
