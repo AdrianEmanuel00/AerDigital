@@ -142,7 +142,11 @@ test("feedback-ul rămâne în istoric și creează întâlnirea", async () => {
   await expect(dialog.getByText("Alege rezultatul conversației")).toBeVisible();
   await dialog.getByRole("button", { name: "A cerut să revenim" }).click();
   await dialog.getByLabel("Observații").fill("Revin după sărbători");
+  await dialog.getByRole("button", { name: "Mâine" }).click();
+  await expect(dialog.getByText(/^\d\d\.\d\d\.\d{4} 10:00$/)).toBeVisible();
   await dialog.getByLabel("Data următoarei reveniri").fill("2027-01-08T11:30");
+  await dialog.getByLabel("Observații").focus();
+  await expect(dialog.getByText("08.01.2027 11:30")).toBeVisible();
   await shot(mihai, "feedback");
   await dialog.getByRole("button", { name: "Salvează feedback-ul" }).click();
   await expect(dialog).toHaveCount(0);
@@ -278,9 +282,9 @@ test("rapoarte, prospectare fără sursă, activitate, setări", async () => {
   await adi.getByLabel("Schimbă statusul").selectOption("won");
   await adi.getByLabel("Valoarea contractului").fill("5200,50");
   await adi.getByRole("button", { name: "Marchează câștigat" }).click();
-  await expect(adi.getByText("5.200,5 RON")).toBeVisible();
+  await expect(adi.getByText("5.200,50 RON")).toBeVisible();
   await adi.goto("/reports?period=7");
-  await expect(adi.getByRole("row", { name: /Valoarea contractelor/ })).toContainText("5.200,5 RON");
+  await expect(adi.getByRole("row", { name: /Valoarea contractelor/ })).toContainText("5.200,50 RON");
   await expect(adi.getByRole("row", { name: /^Apeluri/ })).toContainText("2");
   await shot(adi, "reports");
   await adi.goto("/prospecting");

@@ -106,7 +106,11 @@ function Actions({ busy, label, onCancel }: { busy: boolean; label: string; onCa
 const DateShortcuts = ({ set }: { set: (v: string) => void }) => (
   <div className="flex flex-wrap gap-1.5">
     {[["Mâine", 1], ["Peste 3 zile", 3], ["Peste o săptămână", 7], ["Peste o lună", 30]].map(([l, d]) => (
-      <button key={l} type="button" onClick={() => set(inDays(d as number))} className="rounded-md bg-secondary px-2 py-1 text-xs hover:bg-accent">{l}</button>
+      <button key={l} type="button" onClick={(e) => {
+        set(inDays(d as number));
+        // setValue nu emite evenimente, iar câmpul afișează data formatată
+        e.currentTarget.parentElement?.parentElement?.querySelector("input")?.dispatchEvent(new Event("input", { bubbles: true }));
+      }} className="rounded-md bg-secondary px-2 py-1 text-xs hover:bg-accent">{l}</button>
     ))}
   </div>
 );

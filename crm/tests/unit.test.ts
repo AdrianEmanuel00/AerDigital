@@ -18,7 +18,7 @@ describe("format românesc", () => {
     expect(date("2026-12-05")).toBe("05.12.2026");
   });
   it("sume", () => {
-    expect(money(12500.5)).toBe("12.500,5 RON");
+    expect(money(12500.5)).toBe("12.500,50 RON");
     expect(["1.500", "1500", "1.500,50", "1500.5", "2 000 lei", "", "abc"].map(parseAmount)).toEqual([1500, 1500, 1500.5, 1500.5, 2000, null, NaN]);
   });
   it("linkuri", () => {

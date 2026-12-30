@@ -4,7 +4,8 @@ import { addDays, format } from "date-fns";
 export const TZ = "Europe/Bucharest";
 
 const ron = new Intl.NumberFormat("ro-RO", { maximumFractionDigits: 2 });
-export const money = (v: number | string | null | undefined) => (v == null ? "—" : `${ron.format(Number(v))} RON`);
+const bani = new Intl.NumberFormat("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const money = (v: number | string | null | undefined) => (v == null ? "—" : `${(Number.isInteger(Number(v)) ? ron : bani).format(Number(v))} RON`);
 export const num = (v: number) => ron.format(v);
 export const percent = (part: number, total: number) =>
   total ? `${((part / total) * 100).toLocaleString("ro-RO", { maximumFractionDigits: 1 })}%` : "—";

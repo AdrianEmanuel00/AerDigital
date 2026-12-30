@@ -1,36 +1,116 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AerDigital CRM
 
-## Getting Started
+Aplicație internă pentru lead-uri: prospectare, contactare, pipeline, task-uri și rapoarte, pentru două sau mai multe persoane care lucrează simultan. Este independentă de site-ul public din rădăcina repo-ului: are dependențele, build-ul și găzduirea ei.
 
-First, run the development server:
+**Tehnologie:** Next.js (App Router) și TypeScript, Tailwind și componente shadcn/ui, Supabase (Postgres, Auth, Realtime), Zod, React Hook Form.
 
-```bash
+## Lucru local
+
+Ai nevoie de Node 22 și Docker.
+
+```sh
+cd crm
+npm install
+npx supabase start          # pornește baza locală și afișează cheile
+cp .env.example .env.local  # completează cu adresa și cheile afișate; NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Primul cont se creează ca în producție (pasul 2 de mai jos). SQL Editor local: http://127.0.0.1:54323. Emailurile trimise local apar la http://127.0.0.1:54324.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Comandă | Ce verifică |
+| --- | --- |
+| `npm run typecheck`, `npm run lint` | tipuri și stil |
+| `npm test` | reguli de acces, scor, duplicate, istoric, notificări, rapoarte, CSV (cere Supabase local) |
+| `npm run build && npm run e2e` | aplicația în browser, cu doi utilizatori simultan (cere Supabase local) |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Testele refuză să ruleze pe o bază care nu este locală.
 
-## Learn More
+## Punere în funcțiune
 
-To learn more about Next.js, take a look at the following resources:
+### 1. Supabase
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Creează un proiect nou, regiunea Frankfurt (eu-central-1). Nu folosi un proiect existent al altei aplicații.
+2. Aplică migrațiile:
+   ```sh
+   npx supabase login
+   npx supabase link --project-ref REFERINTA_PROIECTULUI
+   npx supabase db push
+   ```
+   Fără terminal: rulează în SQL Editor fișierele din `supabase/migrations`, în ordinea numelui.
+3. Authentication > Sign In / Providers: dezactivează „Allow new users to sign up”. (Baza respinge oricum orice cont fără invitație.)
+4. Authentication > URL Configuration: pune adresa aplicației la Site URL și adaugă `https://ADRESA/auth/callback**` la Redirect URLs.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 2. Cele două conturi
 
-## Deploy on Vercel
+1. În SQL Editor:
+   ```sql
+   select private.bootstrap_workspace('AerDigital', 'emailul-tau@exemplu.ro');
+   ```
+   Rezultatul este `/invite/…`. Deschide `https://ADRESA/invite/…`, alege numele și parola. Acesta este contul de Owner. Linkul este valabil 7 zile, o singură dată; comanda refuză să ruleze dacă există deja un Owner.
+2. În aplicație, pagina **Echipă**: scrie emailul partenerului, alege rolul și apasă „Creează invitația”. Trimite-i linkul copiat.
+3. Partenerul deschide linkul și își alege parola.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Owner administrează echipa, setările agenției și ștergerea definitivă. Partenerul lucrează cu toate lead-urile, activitățile și task-urile.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### 3. Vercel
+
+1. Add New > Project, importă repo-ul `aerdigital`.
+2. **Root Directory: `crm`**. Framework: Next.js (detectat automat).
+3. Environment Variables, cele din `.env.example`:
+
+| Variabilă | Obligatorie | Unde o găsești |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | da | Supabase > Project Settings > Data API |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | da | Supabase > Project Settings > API Keys |
+| `SUPABASE_SERVICE_ROLE_KEY` | da, marcată Sensitive | Supabase > API Keys > secret key |
+| `NEXT_PUBLIC_SITE_URL` | da | adresa finală, de exemplu `https://crm-aerdigital.vercel.app` |
+| `GOOGLE_MAPS_API_KEY` | nu | Google Cloud, vezi Prospectare |
+
+4. Deploy. Dacă adresa finală diferă de cea completată, corectează `NEXT_PUBLIC_SITE_URL` și Supabase > URL Configuration, apoi Redeploy.
+
+**Planul Vercel.** Condițiile planului gratuit Hobby permit numai uz personal, necomercial. Un CRM folosit de o firmă intră la uz comercial, deci planul potrivit este Pro. Aplicația nu folosește nimic specific Vercel: `npm run build && npm start` merge pe orice server cu Node.
+
+## Limite ale planului gratuit Supabase
+
+- **Nu face backup automat.** Fă-l manual, vezi mai jos.
+- Proiectul se oprește după aproximativ o săptămână fără activitate și se repornește din panoul Supabase.
+- Serverul de email inclus trimite numai către membrii organizației Supabase și foarte puține mesaje. De aceea invitațiile sunt linkuri pe care le copiezi, iar Owner poate genera un link de resetare a parolei din pagina Echipă. Pentru „Am uitat parola” prin email către oricine, configurează un SMTP la Authentication > Emails.
+
+## Backup și restaurare
+
+Adresa bazei: Supabase > Connect > Session pooler.
+
+```sh
+# backup: conturi, lead-uri, istoric, tot
+npx supabase db dump --db-url "ADRESA_BAZEI" --data-only --use-copy --schema public,auth -f backup-AAAA-LL-ZZ.sql
+
+# restaurare: numai într-un proiect NOU și gol, după `supabase db push`
+psql "ADRESA_BAZEI_NOI" --single-transaction -v ON_ERROR_STOP=1 -f backup-AAAA-LL-ZZ.sql
+```
+
+Fișierul conține date personale și parole criptate: păstrează-l într-un loc privat, niciodată în Git. Pentru o copie doar a lead-urilor, folosește Export din pagina Lead-uri; fișierul se poate importa înapoi.
+
+## Date demo
+
+`supabase/demo.sql` adaugă 10 firme inventate, marcate `[DEMO]`. Nu rulează automat. Comanda de ștergere este la începutul fișierului.
+
+## Prospectare
+
+Fără cheie Google, pagina spune că prospectarea automată nu este disponibilă și oferă căutare manuală, adăugare și import CSV.
+
+Cu `GOOGLE_MAPS_API_KEY` (Places API (New), cheie restricționată la acest API, cu limită de buget în Google Cloud) apar rezultate live. Condițiile Google permit salvarea ID-ului locului, dar nu și a numelui, telefonului sau adresei afișate. De aceea „Adaugă în CRM” deschide formularul cu rezultatul alături, iar datele le completezi după ce le confirmi, de exemplu de pe site-ul firmei. Costurile Google sunt separate.
+
+Altă sursă: implementează tipul `Provider` din `src/lib/prospecting/index.ts` și adaug-o în lista de acolo.
+
+## Cum este construit
+
+- **Regulile sunt în baza de date** (`supabase/migrations`): RLS pe fiecare tabel, scor, istoric de etape, notificări, jurnal de audit. Interfața nu le poate ocoli.
+- **Sincronizare:** o singură conexiune Realtime (`src/components/app/realtime.tsx`) reîncarcă datele paginii când se schimbă ceva în echipă și arată cine are deschis un lead.
+- **Conflicte:** fiecare lead are o versiune. Modificările pe câmpuri diferite se combină; pe același câmp, aplicația arată ambele valori și cere alegerea.
+- **Ora:** totul se afișează și se introduce în ora României, indiferent de calculator.
+- **Scor:** reguli fixe, explicate pe pagina lead-ului; poate fi suprascris manual. Este un ordin de lucru, nu o probabilitate de vânzare.
+- O persoană aparține unei singure echipe.
+- După o migrație nouă: `npx supabase gen types typescript --local --schema public > src/lib/database.types.ts`.
+
+Funcțiile AI (faza 5 din plan, opțională) nu sunt incluse. Locul potrivit este o acțiune de server nouă în `src/lib/actions`, care citește lead-ul și întoarce o propunere pe care utilizatorul o confirmă.
