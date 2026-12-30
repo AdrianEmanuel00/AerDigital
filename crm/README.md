@@ -53,23 +53,31 @@ Testele refuză să ruleze pe o bază care nu este locală.
 
 Owner administrează echipa, setările agenției și ștergerea definitivă. Partenerul lucrează cu toate lead-urile, activitățile și task-urile.
 
-### 3. Vercel
+### 3. Netlify
 
-1. Add New > Project, importă repo-ul `aerdigital`.
-2. **Root Directory: `crm`**. Framework: Next.js (detectat automat).
-3. Environment Variables, cele din `.env.example`:
+Planul gratuit Netlify permite proiecte comerciale. Setările de build sunt în `netlify.toml`, din rădăcina repo-ului.
+
+1. Cont pe [app.netlify.com](https://app.netlify.com), cu GitHub, planul Free.
+2. Add new project > Import an existing project > GitHub > `AerDigital`, ramura `main`. Câmpurile de build se completează singure din `netlify.toml`.
+3. Environment variables, înainte de Deploy:
 
 | Variabilă | Obligatorie | Unde o găsești |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | da | Supabase > Project Settings > Data API |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | da | Supabase > Project Settings > API Keys |
-| `SUPABASE_SERVICE_ROLE_KEY` | da, marcată Sensitive | Supabase > API Keys > secret key |
-| `NEXT_PUBLIC_SITE_URL` | da | adresa finală, de exemplu `https://crm-aerdigital.vercel.app` |
-| `GOOGLE_MAPS_API_KEY` | nu | Google Cloud, vezi Prospectare |
+| `SUPABASE_SERVICE_ROLE_KEY` | da, bifează „Contains secret values” | Supabase > API Keys > secret key |
+| `NEXT_PUBLIC_SITE_URL` | nu | numai dacă vrei ca linkurile de invitație să folosească alt domeniu decât cel deschis în browser |
+| `GOOGLE_MAPS_API_KEY` | nu, „Contains secret values” | Google Cloud, vezi Prospectare |
 
-4. Deploy. Dacă adresa finală diferă de cea completată, corectează `NEXT_PUBLIC_SITE_URL` și Supabase > URL Configuration, apoi Redeploy.
+4. Deploy. Pune adresa primită (`https://NUME.netlify.app`) în Supabase, la pasul 1.4.
 
-**Planul Vercel.** Condițiile planului gratuit Hobby permit numai uz personal, necomercial. Un CRM folosit de o firmă intră la uz comercial, deci planul potrivit este Pro. Aplicația nu folosește nimic specific Vercel: `npm run build && npm start` merge pe orice server cu Node.
+De știut despre planul gratuit:
+
+- 300 de credite pe lună: o publicare consumă 15, iar restul acoperă traficul. Publicările în care `crm/` nu s-a schimbat sunt sărite. Dacă creditele se termină, aplicația se oprește până luna următoare; nu se facturează nimic.
+- Serverul rulează în SUA (Ohio); regiunea se poate schimba numai pe un plan plătit. Datele rămân stocate la Supabase, în Frankfurt, dar trec prin server la fiecare pagină, ceea ce adaugă și o mică întârziere.
+- Contul gratuit are un singur membru. Nu afectează CRM-ul: partenerul are cont în aplicație, nu în Netlify.
+
+**Alte variante.** Aplicația nu folosește nimic specific Netlify: `npm run build && npm start` merge pe orice server cu Node. Pe Vercel, setează Root Directory la `crm`; planul lor gratuit permite numai uz necomercial.
 
 ## Limite ale planului gratuit Supabase
 
