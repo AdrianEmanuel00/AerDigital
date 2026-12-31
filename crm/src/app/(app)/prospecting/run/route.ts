@@ -7,7 +7,8 @@ import { toProspect } from "@/lib/finder/classify";
 import { assertOnline, Offline, siteFetcher } from "@/lib/finder/fetch";
 import { countyBox, inBox, inCounty, type Box } from "@/lib/finder/geo";
 import { indexFile, latestRelease, readPart } from "@/lib/finder/places";
-import { scoreProspect, wantsBooking } from "@/lib/finder/score";
+import { scoreProspect, wantsBooking, type Rivals } from "@/lib/finder/score";
+import { fold } from "@/lib/format";
 import { requireSession } from "@/lib/session";
 
 /** Căutarea este împărțită în pași scurți, ceruți pe rând de pagină: serverul gratuit nu permite o cerere lungă. */
@@ -77,15 +78,22 @@ export async function POST(request: NextRequest) {
     }
 
     await assertOnline();
-    const pending = supabase.from("prospects").select("id, name, industry, phone, email, website, platform_url, facebook, instagram, confidence", { count: "exact" })
+    const pending = supabase.from("prospects").select("id, name, industry, category, city, phone, email, website, platform_url, facebook, instagram, confidence", { count: "exact" })
       .eq("status", "new").eq("county", b.county).in("industry", b.industries).is("checked_at", null);
     const { data, count, error } = await pending.order("score", { ascending: false }).order("id").range(b.skip, b.skip + BATCH - 1);
     if (error && error.code !== "PGRST103") throw new Error(error.message);
+    const stats = must(await supabase.rpc("niche_stats", { p_county: b.county })) ?? [];
+    const rivalsOf = (p: { industry: string; city: string | null }): Rivals | null => {
+      const row = (city: string | null) => stats.find((s) => s.industry === p.industry && s.city === city);
+      const local = p.city ? row(fold(p.city)) : undefined;
+      const s = local && local.total >= 10 ? local : row(null);
+      return s ? { total: s.total, withSite: s.with_site, place: s === local ? p.city! : b.county } : null;
+    };
     const get = siteFetcher();
     await Promise.all((data ?? []).map(async (p) => {
-      const audit = await auditCompany(p, wantsBooking(p.industry), get);
+      const audit = await auditCompany(p, wantsBooking(p), get);
       const email = p.email ?? audit.email;
-      const s = scoreProspect({ ...p, email }, audit, priority);
+      const s = scoreProspect({ ...p, email }, audit, priority, rivalsOf(p));
       must(await supabase.from("prospects").update({
         audit: audit as unknown as NonNullable<Json>, checked_at: new Date().toISOString(), email, need: s.need, fit: s.fit, reasons: s.reasons as unknown as NonNullable<Json>, pitch: s.pitch,
         ...(audit.found && audit.url ? { website: audit.url } : {}),

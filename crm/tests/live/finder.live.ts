@@ -5,6 +5,7 @@ import { toProspect, type Found } from "@/lib/finder/classify";
 import { assertOnline, siteFetcher } from "@/lib/finder/fetch";
 import { countyBox, inBox, inCounty } from "@/lib/finder/geo";
 import { indexFile, latestRelease, readPart } from "@/lib/finder/places";
+import { fold } from "@/lib/format";
 import { scoreProspect, wantsBooking } from "@/lib/finder/score";
 
 const COUNTY = process.env.COUNTY ?? "Prahova";
@@ -28,11 +29,17 @@ it(`caută și verifică ${COUNT} firme din ${COUNTY}`, async () => {
   const stride = Math.max(1, Math.floor(found.length / COUNT));
   const sample = found.filter((_, i) => i % stride === 0).slice(0, COUNT);
   const get = siteFetcher();
+  const rivals = (f: Found) => {
+    const all = found.filter((x) => x.industry === f.industry);
+    const near = f.city ? all.filter((x) => fold(x.city ?? "") === fold(f.city!)) : [];
+    const [set, place] = near.length >= 10 ? [near, f.city!] : [all, COUNTY];
+    return { total: set.length, withSite: set.filter((x) => x.website).length, place };
+  };
   const rows: object[] = [];
   for (let i = 0; i < sample.length; i += 12) {
     await Promise.all(sample.slice(i, i + 12).map(async (f) => {
-      const audit = await auditCompany(f, wantsBooking(f.industry), get);
-      const s = scoreProspect(f, audit, []);
+      const audit = await auditCompany(f, wantsBooking(f), get);
+      const s = scoreProspect(f, audit, [], rivals(f));
       rows.push({ name: f.name, city: f.city, industry: f.industry, listed: f.website, state: audit.state, issues: audit.issues.join(" "), url: audit.url, found: audit.found, need: s.need, fit: s.fit });
     }));
   }

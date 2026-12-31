@@ -109,7 +109,7 @@ Fișierul conține date personale și parole criptate: păstrează-l într-un lo
 1. **Sursa:** [Overture Maps Places](https://docs.overturemaps.org/guides/places/), un catalog public actualizat lunar (licențe CDLA-Permissive-2.0, Apache-2.0 și CC0, care permit salvarea și folosirea comercială). Aplicația citește direct numai porțiunile care acoperă județul ales. Prima căutare din lună pregătește indexul, în câteva secunde.
 2. **Filtre:** rămân firmele cu telefon românesc. Ies lanțurile, instituțiile, firmele închise, dublurile și cele din branșa noastră (`src/lib/finder/classify.ts`).
 3. **Verificarea site-ului:** o singură cerere pentru pagina principală, cu `robots.txt` respectat (`audit.ts`, `fetch.ts`). Un site care ne blochează sau răspunde greu este „neclar”, nu „căzut”.
-4. **Scor (`score.ts`), 0-100:** nevoie, maximum 70 (fără site, site căzut, neadaptat pentru telefon etc.) și potrivire, maximum 30 (valoarea domeniului, nișă prioritară, telefon mobil, date sigure). Punctele sunt explicate la fiecare firmă.
+4. **Scor (`score.ts`), 0-100:** nevoie, maximum 70, și potrivire, maximum 30. Nevoia pornește de la site (lipsește, nu se deschide, este blocat de browser, neadaptat pentru telefon etc.) și crește cu cât clienții caută online serviciul respectiv și cu cât mai multe firme similare din oraș au deja site. Potrivirea ține de valoarea domeniului, nișa prioritară, telefonul mobil și siguranța datelor. Punctele sunt explicate la fiecare firmă; două firme cu aceeași situație primesc același scor.
 
 Căutarea rulează cât timp pagina este deschisă și continuă de unde a rămas. `npm run test:live` verifică sursa și site-uri reale fără să atingă baza de date.
 

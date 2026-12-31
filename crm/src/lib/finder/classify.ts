@@ -1,5 +1,6 @@
 import type { INDUSTRY } from "@/lib/constants";
 import { fold } from "@/lib/format";
+import chains from "./chains.json";
 import type { Place } from "./places";
 
 type Industry = keyof typeof INDUSTRY;
@@ -38,25 +39,50 @@ const SKIP = new Set(["hospital", "bank_or_credit_union", "insurance_agency", "a
   "information_technology_company", "non_governmental_association", "campground", "ev_charging_station", "political_organization", "animal_shelter", "ski_resort", "food_delivery_service", "lottery_vendor", "park", "sport_league"]);
 
 const SOCIAL = /(^|\.)(facebook|instagram|tiktok|youtube|linkedin|twitter|x|threads|pinterest)\.com$|^(fb\.(com|me)|wa\.me|api\.whatsapp\.com|m\.me|t\.me)$/;
-const PLATFORM = /(^|\.)(booking|airbnb|tripadvisor|agoda|expedia|google|sites\.google|linktr|business\.site|wixsite|weebly|blogspot|wordpress|webnode|jimdosite|jimdofree|ecwid|calendly|setmore|treatwell|fresha|olx|glovoapp|bolt|wolt|foodpanda|tazz|yumpu|notino|g|goo|bit|linkedin)\.(com|ro|ee|eu|co|page|gl|ly|net|site)$|(^|\.)(mero\.ro|turistinfo\.ro|carta-menu\.ro|stailer\.ro|programarisalon\.ro|docbook\.ro|regina-maria\.ro|paginiaurii\.ro|listafirme\.ro|sfatulmedicului\.ro|doctolib\.\w+|share\.google|g\.co|goo\.gl|linktr\.ee|bio\.link|beacons\.ai|webnode\.\w+|wix\.com|storia\.ro|imobiliare\.ro|autovit\.ro|pensiuni\.info|la-pensiuni\.ro|travelminit\.\w+|directbooking\.ro)$/;
+const PLATFORMS = new Set(`booking airbnb abnb tripadvisor agoda expedia priceline google business goo page beacons linktr taplink bio wixsite wix weebly blogspot wordpress webnode jimdosite jimdofree
+  ecwid calendly setmore treatwell fresha heygoldie bookr novabooker mero stailer programarisalon notino olx publi24 autovit storia imobiliare glovoapp bolt wolt foodpanda tazz foodbooking yumpu tourismguide
+  turistinfo travelminit directbooking romaniatonight cazarepensiunicostinesti elsetrip pensiuni la-pensiuni infopensiuni welcometoromania caciulata-cazare olanesti-romania cazarebailefiga eforieonline
+  meniudigital smart-menu menubox carta carta-menu ialoc restaurante-ok ontopo romedic webclinic docbook sfatulmedicului doctolib la-psiholog cautavocat paginiaurii listafirme bizoo topserviceauto
+  fotografi-cameramani iabilet livetickets eventbook ticketstore zilesinopti etsy breslo trendyol behance soundcloud spotify jotform tally forms yahoo wikipedia kuula bit tinyurl shorturl waze`.split(/\s+/));
+const PLATFORM_HOST = /^(g\.co|g\.page|share\.google|goo\.gl|forms\.gle|sites\.google\.com)$/;
+const isPlatform = (h: string) => PLATFORM_HOST.test(h) || h.split(".").slice(0, -1).some((part) => PLATFORMS.has(part));
 const FREE_MAIL = /^(gmail|yahoo|ymail|hotmail|outlook|live|icloud|me|msn|aol|proton|protonmail|mail|gmx|rdslink|rdsmail|rds|clicknet|upcmail|romtelecom|email|zoho|yandex)\./;
 
-// Lanțuri și pariuri care apar în catalog ca puncte de lucru separate
-const CHAIN = /\b(kfc|mcdonald'?s|burger king|pizza hut|subway|starbucks|5 to go|sinsay|deichmann|pepco|kik|new yorker|h&m|zara|ccc|dedeman|leroy merlin|hornbach|brico depot|jysk|mobexpert|ikea|altex|flanco|emag|decathlon|lidl|kaufland|profi|penny|mega image|carrefour|auchan|cora|omv|petrom|rompetrol|mol|lukoil|orange|vodafone|telekom|digi|superbet|getsbet|gets bet|fortuna|casa pariurilor|maxbet|winbet|mozzart|pariuri|sameday|fan courier|cargus|autonet|regina maria|medlife|sanador|synevo|bioclinica|world class|stay fit|7card|re\/?max)\b/;
-const CHAIN_HOST = /(^|\.)(kfc|mcdonalds|fivetogo|dedeman|deichmann|getsbet|superbet|sinsay|newyorker|jysk|remax|autonet|medlife|reginamaria|worldclass|condoleante)\.\w+$/;
+// Lanțuri care apar în catalog ca puncte de lucru, uneori fără site. Restul se recunosc după site, în chains.json.
+const CHAIN = /\b(kfc|mcdonald'?s|burger king|pizza hut|domino'?s|taco bell|subway|starbucks|5 to go|ted'?s coffee|tucano|sinsay|deichmann|pepco|kik|takko|new yorker|h&m|c&a|ccc|adidas|cropp|mohito|bershka|stradivarius|pull&bear|calzedonia|intimissimi|tezyo|hervis|intersport|decathlon|sephora|teilor|dedeman|leroy merlin|hornbach|brico depot|jysk|mobexpert|ikea|altex|flanco|emag|lidl|kaufland|mega image|carrefour|(my)?auchan|la ?doi ?pasi|selgros|dm drogerie|agroland|minifarm|animax|omv|petrom|rompetrol|castrol|lukoil|vodafone|telekom|iqos|superbet|gets ?bet|casa pariurilor|maxbet|winbet|mozzart|pariuri|loteria|sameday|fan courier|cargus|autonet|euromaster|regina maria|medlife|sanador|synevo|synlab|bioclinica|clinica sante|world class|stay fit|7card|smarty ?kids|e-charge|transilvania broker|re\/max)\b|^(zara|puma|nike|reserved|pandora|douglas|penny|orange|fortuna|profi)\b/;
+const INSTITUTION = /^(directia|primaria|comuna|consiliul|inspectoratul|agentia (nationala|judeteana|pentru)|administratia|politia|judecatoria|tribunalul|parchetul|oficiul|ocolul|spitalul|biserica|parohia|manastirea|schitul|episcopia|scoala (gimnaziala|generala|primara|postliceala)|liceul|colegiul|universitatea|facultatea|institutul|biblioteca|muzeul|teatrul|casa (de cultura|de asigurari)|caminul|serviciul|partidul|fundatia|sindicatul|gradinita (nr|cu program))\b|\b(romsilva|ocolul silvic|gospodarire (urbana|comunala)|servicii publice)\b/;
+const PUBLIC_HOST = /(^|\.)(gov|edu|dsvsa|just|mai|politiaromana|anofm|cnas)\.ro$/;
+/** Site-uri folosite de cel puțin 8 puncte de lucru din țară, numărate în catalog. */
+const isChain = (h: string) => PUBLIC_HOST.test(h) || h.split(".").some((part) => CHAIN.exec(part)?.[0] === part) || chains.some((c) => h === c || h.endsWith(`.${c}`));
+
+// Categoria din catalog este uneori greșită, iar numele spune clar domeniul. Ordinea contează.
+const NAMED: [RegExp, Industry][] = [
+  [/\b(cabinet|clinica|farmacie) veterinar|\bveterinar/, "veterinary"], [/stomatolog|\bdent(al|ist|a)?\b|ortodont/, "dental"], [/\bavocat|\bnotar(ial)?\b|executor judecatoresc/, "law"],
+  [/produse (de|pentru) curatenie/, "retail"], [/firma de curatenie|servicii (de )?curatenie|curatatorie|spalatorie (de )?covoare/, "cleaning"],
+  [/\bitp\b|service auto|auto ?service|vulcanizare|tinichigerie|dezmembrari|piese auto|spalatori[ae] (auto|self)|detailing/, "auto_service"], [/tractari|taxi\b/, "transport"],
+  [/frizeri[ae]|\bcoafor|\bbarber|infrumusetare|\bbeauty\b|manichiur|\bunghii\b|\bnails\b|\bcosmetica\b/, "beauty"],
+  [/scoala de soferi|after ?school|\bgradinita\b|\bcursuri\b/, "education"], [/imobiliar/, "real_estate"], [/contabil|\bexpert contabil/, "accounting"], [/instalatii|\bcentrale termice|frigotehnic/, "installations"],
+  [/termopan|acoperis|tigla|\bconstruct(ii|or)\b/, "construction"], [/\bmobila\b/, "furniture"], [/\b(restaurant|pizzeri[ae]|bistro|trattoria|taverna|cofetari[ae])\b/, "restaurant"],
+  [/\b(hotel|motel|pensiunea?|vila|cabana|cazare|apartamente|chalet)\b/, "hotel"],
+];
 
 export const host = (url: string) => {
   try { return new URL(/^https?:\/\//i.test(url) ? url : `http://${url}`).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; }
 };
+/** Unde se află de fapt o adresă: pe site-ul firmei, pe o platformă sau pe o rețea socială. */
+export const kindOf = (url: string) => (SOCIAL.test(host(url)) ? "social" : isPlatform(host(url)) ? "platform" : "own");
 /** Domeniul din adresa de email, când este al firmei și nu al unui serviciu gratuit. */
 export const mailDomain = (email: string | null) => {
   const d = email?.split("@")[1]?.toLowerCase().trim() ?? "";
   return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) && !FREE_MAIL.test(d) ? d : null;
 };
 
-export function industryOf(place: Pick<Place, "taxonomy">): Industry | null {
+export function industryOf(place: Pick<Place, "taxonomy" | "names">): Industry | null {
   const path = place.taxonomy?.hierarchy ?? [];
   if (path.some((c) => SKIP.has(c))) return null;
+  const name = fold(place.names?.primary ?? "");
+  const named = NAMED.find(([re]) => re.test(name));
+  if (named) return named[1];
   for (const c of [...path].reverse()) if (CATEGORY[c]) return CATEGORY[c];
   return null;
 }
@@ -73,19 +99,19 @@ export function toProspect(p: Place, county: string): Found | null {
   const industry = industryOf(p);
   const name = tidy(p.names?.primary, 200);
   const phone = p.phones?.map((x) => x.replace(/[^\d+]/g, "")).find((x) => /^(\+?40|0)[237]\d{8}$/.test(x));
-  if (!industry || !name || !phone || (p.confidence ?? 0) < 0.4 || /closed/.test(p.operating_status ?? "") || p.brand?.wikidata || CHAIN.test(fold(name))) return null;
+  if (!industry || !name || !phone || (p.confidence ?? 0) < 0.4 || /closed/.test(p.operating_status ?? "") || p.brand?.wikidata || CHAIN.test(fold(name)) || INSTITUTION.test(fold(name))) return null;
   if (p.sources?.some((s) => ["AllThePlaces", "Uberall", "PinMeTo"].includes(s.dataset))) return null; // liste de magazine ale lanțurilor
   const address = p.addresses?.[0];
   if (address?.country && address.country !== "RO") return null;
   const links = [...(p.websites ?? []), ...(p.socials ?? [])].filter((u) => host(u));
-  if (links.some((u) => CHAIN_HOST.test(host(u)))) return null;
-  const own = links.find((u) => !SOCIAL.test(host(u)) && !PLATFORM.test(host(u)));
+  if (links.some((u) => isChain(host(u)))) return null;
+  const own = links.find((u) => !SOCIAL.test(host(u)) && !isPlatform(host(u)));
   const email = p.emails?.map((e) => e.trim().toLowerCase()).find((e) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(e)) ?? null;
   return {
     external_id: p.id, name, industry, category: p.taxonomy?.hierarchy?.at(-1) ?? null, county,
     city: tidy(address?.locality?.split(",")[0], 100), address: tidy(address?.freeform, 200), lat: p.bbox.ymin, lng: p.bbox.xmin,
     phone: phone.replace(/^\+?40/, "0"), email, website: own?.slice(0, 500) ?? null,
-    platform_url: links.find((u) => PLATFORM.test(host(u)))?.slice(0, 500) ?? null,
+    platform_url: links.find((u) => isPlatform(host(u)))?.slice(0, 500) ?? null,
     facebook: links.find((u) => /(^|\.)(facebook\.com|fb\.com|fb\.me)$/.test(host(u)))?.slice(0, 500) ?? null,
     instagram: links.find((u) => /(^|\.)instagram\.com$/.test(host(u)))?.slice(0, 500) ?? null,
     confidence: p.confidence ?? 0,

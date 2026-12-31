@@ -553,6 +553,11 @@ isOneToOne: false
 "lead_facets":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"niche_stats":
+{ Args: { "p_county": string }; Returns: {
+              "city": string,"industry": string,"total": number,"with_site": number
+            }[]
+                           },
 "pipeline_cards":
 { Args: { "p_assigned"?: string,"p_limit"?: number }; Returns: {
               "assigned_to": string,"city": string,"company_name": string,"estimated_value": number,"id": string,"next_follow_up_at": string,"opportunity_score": number,"priority": string,"score_manual": number,"stage_count": number,"stage_value": number,"status": string,"won_value": number

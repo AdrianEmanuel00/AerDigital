@@ -82,13 +82,18 @@ describe("căutarea de lead-uri", () => {
     const bad: Partial<Place>[] = [
       { names: { primary: "KFC Ploiești" } }, { taxonomy: { hierarchy: ["health_care", "hospital"] } }, { operating_status: "permanently_closed" }, { phones: null }, { confidence: 0.2 },
       { addresses: [{ freeform: null, locality: "Ruse", country: "BG" }] }, { phones: ["+359 88 123 4567"] }, { websites: ["http://www.getsbet.ro/"] }, { sources: [{ dataset: "AllThePlaces" }] },
+      { names: { primary: "C&A" } }, { names: { primary: "Puma Store Bușteni" } }, { names: { primary: "Direcția Sanitar-Veterinară Prahova" } }, { names: { primary: "Romsilva - Ocolul Silvic Slănic" } },
+      { names: { primary: "Servicii de Gospodărire Urbană" } }, { websites: ["https://prahova.dsvsa.ro"] }, { websites: ["https://www.jysk.ro/magazine"] },
     ];
     expect(bad.map((b) => toProspect(place(b), "Prahova"))).toEqual(bad.map(() => null));
   });
   it("deosebește site-ul propriu de platforme și rețele", () => {
     expect(toProspect(place({ websites: ["https://www.booking.com/hotel/ro/x.html"] }), "Prahova")).toMatchObject({ website: null, platform_url: "https://www.booking.com/hotel/ro/x.html" });
     expect(toProspect(place({ websites: ["https://facebook.com/x", "dental-x.ro"] }), "Prahova")).toMatchObject({ website: "dental-x.ro" });
-    expect(industryOf({ taxonomy: { hierarchy: ["shopping", "specialty_store", "furniture_store"] } })).toBe("furniture");
+    expect(industryOf({ names: null, taxonomy: { hierarchy: ["shopping", "specialty_store", "furniture_store"] } })).toBe("furniture");
+    const named = (primary: string) => industryOf({ names: { primary }, taxonomy: { hierarchy: ["home_service", "contractor"] } });
+    expect(["2lafel - Produse de curățenie", "Vila Victoria, Sinaia", "Service Auto Popa", "Alfa Construct"].map(named)).toEqual(["retail", "hotel", "auto_service", "construction"]);
+    expect(toProspect(place({ websites: ["http://meniudigital.ro/luna"] }), "Prahova")).toMatchObject({ website: null, platform_url: "http://meniudigital.ro/luna" });
     expect(guessSites("Dental Exemplu S.R.L.", "office@clinica.ro")).toEqual(["clinica.ro", "dentalexemplu.ro"]);
   });
 
@@ -127,14 +132,39 @@ describe("căutarea de lead-uri", () => {
     expect(["127.0.0.1", "10.1.2.3", "169.254.169.254", "192.168.1.1", "172.20.0.1", "::1", "::ffff:127.0.0.1", "fd00::1", "fe80::1", "text"].filter(isPublic)).toEqual([]);
     expect(["201.79.2.3", "8.8.8.8", "2a00:1450:4001:81b::200e"].every(isPublic)).toBe(true);
   });
+  it("certificat expirat: site cu probleme, nu site căzut", async () => {
+    expect(await auditCompany(firm, true, async () => ({ error: "tls" }), 2026)).toMatchObject({ state: "weak", issues: ["bad_cert"] });
+    expect(await auditCompany(firm, true, serve({ "https://dental.ro/": { error: "tls" }, "https://www.dental.ro/": page(good, "https://www.dental.ro/") }), 2026)).toMatchObject({ state: "good" });
+  });
+  it("redirecționarea către altă firmă sau platformă nu este site propriu", async () => {
+    const other = good.replaceAll("0722 111 222", "").replaceAll("0722111222", "").replace("<title>Dental Exemplu Ploiești", "<title>Growth");
+    const to = (url: string, html = other) => auditCompany(firm, true, serve({ "https://dental.ro/": page(html, url) }), 2026);
+    expect(await to("https://growth.hu/")).toMatchObject({ state: "weak", issues: ["foreign"] });
+    expect(await to("https://www.dental.com/")).toMatchObject({ state: "good" });
+    expect(await to("https://growth.hu/", good)).toMatchObject({ state: "good" });
+    expect(await to("https://www.meniudigital.ro/")).toMatchObject({ state: "platform" });
+  });
+
+  const c = { name: "Dental Exemplu", industry: "dental", category: "dental_clinic", phone: "0722111222", email: null, facebook: "f", instagram: null, confidence: 0.9 };
+  const audit = (state: Audit["state"], issues: Audit["issues"] = []): Audit => ({ state, issues, url: null, year: null, ms: null, email: null, found: false });
+  const rivals = { total: 60, withSite: 42, place: "Ploiești" };
   it("scorul crește cu nevoia, iar motivele se adună exact", () => {
-    const c = { industry: "dental", phone: "0722111222", email: null, facebook: "f", instagram: null, confidence: 0.9 };
-    const audit = (state: Audit["state"], issues: Audit["issues"] = []): Audit => ({ state, issues, url: null, year: null, ms: null, email: null, found: false });
-    const s = [audit("none"), audit("down"), audit("weak", ["not_mobile", "no_https"]), audit("good")].map((a) => scoreProspect(c, a, ["dental"]));
-    expect(s.map((x) => x.need)).toEqual([70, 62, 40, 0]);
-    expect(s.map((x) => x.fit)).toEqual([28, 28, 28, 28]);
+    const s = [audit("none"), audit("weak", ["not_mobile", "no_https"]), audit("weak", ["no_seo", "no_booking"]), audit("good")].map((a) => scoreProspect(c, a, ["dental"], rivals));
+    expect(s.map((x) => x.need)).toEqual([...s.map((x) => x.need)].sort((a, b) => b - a));
+    expect(s[3]!.need).toBe(0);
     for (const x of s) expect(x.reasons.reduce((n, r) => n + r.points, 0)).toBe(x.need + x.fit);
     expect(s[0]!.pitch).toContain("Facebook");
     expect(scoreProspect(c, null, []).need).toBe(0);
+    const worst = scoreProspect(c, audit("down"), [], { total: 900, withSite: 900, place: "X" });
+    expect(worst.reasons.filter((r) => !r.key.startsWith("fit_")).reduce((n, r) => n + r.points, 0)).toBeLessThanOrEqual(70);
+  });
+  it("deosebește între ele firmele fără site", () => {
+    const need = (v: Partial<typeof c>, r = rivals) => scoreProspect({ ...c, ...v }, audit("none"), [], r).need;
+    const clinic = need({});
+    const alone = need({}, { total: 12, withSite: 1, place: "Slănic" });
+    const wash = need({ name: "Spălătorie Self", industry: "auto_service", category: "car_wash" }, { total: 60, withSite: 12, place: "Ploiești" });
+    expect(clinic).toBeGreaterThan(alone);
+    expect(alone).toBeGreaterThan(wash);
+    expect(clinic - wash).toBeGreaterThanOrEqual(20);
   });
 });

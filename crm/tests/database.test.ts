@@ -38,7 +38,7 @@ describe("acces", () => {
     expect(error).not.toBeNull();
   });
   it("anonimii nu pot apela funcțiile", async () => {
-    for (const fn of ["finder_stats", "call_counts", "dashboard_stats", "lead_facets", "sync_due_notifications", "pipeline_cards"] as const) expect((await anon().rpc(fn)).error).not.toBeNull();
+    for (const fn of ["finder_stats", "call_counts", "niche_stats", "dashboard_stats", "lead_facets", "sync_due_notifications", "pipeline_cards"] as const) expect((await anon().rpc(fn)).error).not.toBeNull();
   });
   it("cont nou numai cu invitație valabilă, pe emailul invitat", async () => {
     const tryCreate = async (email: string, invite_token?: string) =>
@@ -297,6 +297,16 @@ describe("căutarea de lead-uri", () => {
     expect((await owner.client.rpc("tidy_prospects", { p_county: "Iași" })).error).toBeNull();
     expect(await Promise.all([weak, strong, one, two, ...chain].map(async (i) => (await status(i)).status))).toEqual(["excluded", "new", "new", "excluded", ...chain.map(() => "excluded")]);
     expect(await status(known)).toEqual({ status: "selected", lead_id: lead.id, score: 70 });
+  });
+  it("numără concurența pe oraș și pe județ", async () => {
+    const v = { county: "Vaslui", industry: "law" };
+    await prospect("50", { ...v, city: "Bârlad", website: "a50.ro" });
+    await prospect("51", { ...v, city: "Barlad" });
+    await prospect("52", { ...v, city: "Huși", website: "a52.ro", audit: { state: "down" } });
+    const rows = (await owner.client.rpc("niche_stats", { p_county: "Vaslui" })).data!;
+    expect(rows).toHaveLength(3);
+    expect(rows).toEqual(expect.arrayContaining([{ industry: "law", city: null, total: 3, with_site: 1 }, { industry: "law", city: "barlad", total: 2, with_site: 1 }]));
+    expect((await stranger.client.rpc("niche_stats", { p_county: "Vaslui" })).data).toEqual([]);
   });
   it("lead-ul păstrează scorul găsit, iar apelurile îl mută în tabel", async () => {
     const lead = await newLead(owner, { phone: "0744000040", source: "finder", finder: { reasons: [{ key: "finder_none", points: 50 }, { key: "fit_value", points: 12 }] } });

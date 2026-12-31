@@ -1,12 +1,12 @@
 import { fold } from "@/lib/format";
-import { guessSites, mailDomain } from "./classify";
+import { guessSites, host, kindOf, mailDomain } from "./classify";
 
 export type Page = { status: number; url: string; html: string; ms: number };
 /** Aduce o pagină sau spune de ce nu a putut. „blocked” înseamnă că nu putem judeca site-ul, nu că este stricat. */
 export type Fetcher = (url: string) => Promise<Page | { error: "dns" | "refused" | "tls" | "timeout" | "blocked" }>;
 
 export type SiteState = "none" | "platform" | "down" | "parked" | "weak" | "good" | "unknown";
-export type Issue = "bad_cert" | "no_https" | "not_mobile" | "slow" | "outdated" | "old_tech" | "no_contact" | "no_booking" | "no_seo" | "free_builder";
+export type Issue = "bad_cert" | "foreign" | "no_https" | "not_mobile" | "slow" | "outdated" | "old_tech" | "no_contact" | "no_booking" | "no_seo" | "free_builder";
 export type Audit = { state: SiteState; issues: Issue[]; url: string | null; year: number | null; ms: number | null; email: string | null; found: boolean };
 
 const PARKED = /domeniu(l)? (este |e )?(de vanzare|expirat|parcat|suspendat)|domain (is )?(for sale|parked|expired|suspended)|this domain|buy this domain|cont(ul)? suspendat|account (has been )?suspended|site in constructie|in curs de constructie|under construction|coming soon|index of \/|welcome to nginx|apache2 .{0,20}default page|default web site page|website-ul este in lucru/;
@@ -51,23 +51,29 @@ export function belongs(page: Page, name: string, phone: string) {
   return words.length >= 2 && words.every((w) => title.includes(w));
 }
 
+/** dental.ro și www.dental.com sunt același site; o redirecționare către altă firmă, nu. */
+const sameSite = (a: string, b: string) => {
+  const [x, y] = [a, b].map((u) => host(u).split(".").slice(0, -1).filter((p) => p.length > 3 || !["com", "co"].includes(p)).at(-1) ?? "");
+  return x === y || (x!.length >= 5 && y!.includes(x!)) || (y!.length >= 5 && x!.includes(y!));
+};
 const bare = (url: string) => url.replace(/^https?:\/\//i, "").replace(/^www\./i, "");
 
 async function open(url: string, get: Fetcher) {
   const [name, ...rest] = bare(url).split("/");
   const path = rest.length ? `/${rest.join("/")}` : "/";
   let tls = false;
+  // un certificat expirat pe toate variantele înseamnă că site-ul există, dar browserul îl blochează
   let last: Exclude<Awaited<ReturnType<Fetcher>>, Page> = { error: "dns" };
   // înainte să spunem că un site nu merge, încercăm toate variantele obișnuite ale adresei
   for (const attempt of [...new Set([`https://${name}${path}`, `https://www.${name}${path}`, `http://${name}${path}`, `http://www.${name}${path}`, `https://${name}/`])]) {
     const page = await get(attempt);
     if (!("error" in page)) {
-      if (page.status < 400) return { page, tls };
+      if (page.status < 400) return { page, tls: false };
       last = { error: page.status === 404 || page.status === 410 || page.status === 500 || page.status === 502 ? "refused" : "blocked" };
       if (last.error === "blocked") break;
     } else {
       if (page.error === "tls") tls = true;
-      last = page.error === "tls" ? last : page;
+      else last = page;
       if (page.error === "blocked" || page.error === "timeout") break;
     }
   }
@@ -79,16 +85,19 @@ export async function auditCompany(c: { name: string; phone: string; email: stri
   if (c.website) {
     const r = await open(c.website, get);
     if (r.page) {
+      const kind = kindOf(r.page.url);
+      if (kind !== "own") return { ...nothing, state: kind === "platform" || c.platform_url ? "platform" : "none", url: r.page.url };
       const site = readSite(r.page, wantsBooking, year);
-      if (r.tls && !site.issues.includes("no_https")) site.issues.unshift("bad_cert");
-      return { ...site, state: site.state === "good" && r.tls ? "weak" : site.state, found: false };
+      if (!sameSite(c.website, r.page.url) && !belongs(r.page, c.name, c.phone)) return { ...nothing, state: "weak", issues: ["foreign"], url: r.page.url };
+      return { ...site, found: false };
     }
+    if (r.tls) return { ...nothing, state: "weak", issues: ["bad_cert"], url: c.website };
     if (r.error === "timeout" || r.error === "blocked") return { ...nothing, state: "unknown", url: c.website };
     return { ...nothing, state: "down", url: c.website };
   }
   for (const guess of guessSites(c.name, c.email)) {
     const r = await open(guess, get);
-    if (!r.page || !(belongs(r.page, c.name, c.phone) || guess === mailDomain(c.email))) continue;
+    if (!r.page || kindOf(r.page.url) !== "own" || !(belongs(r.page, c.name, c.phone) || guess === mailDomain(c.email))) continue;
     const site = readSite(r.page, wantsBooking, year);
     if (site.state !== "parked") return { ...site, found: true };
   }

@@ -88,8 +88,9 @@ export function siteFetcher(): Fetcher {
       const c = code(e);
       if (/ENOTFOUND|ENODATA/.test(c)) return { error: "dns" };
       if (/ECONNREFUSED|REDIRECTS|EHOSTUNREACH/.test(c)) return { error: "refused" };
-      if (/CERT|SSL|TLS|SELF_SIGNED|UNABLE_TO_VERIFY|EPROTO/.test(c)) return { error: "tls" };
-      return { error: /BLOCKED|ECONNRESET|SOCKET|HPE/.test(c) ? "blocked" : "timeout" };
+      // numai erorile pe care le vede și vizitatorul; un lanț incomplet este reparat de browser, deci nu îl judecăm
+      if (/CERT_HAS_EXPIRED|ALTNAME_INVALID|SELF_SIGNED/.test(c)) return { error: "tls" };
+      return { error: /BLOCKED|CERT|SSL|TLS|UNABLE_TO|EPROTO|ECONNRESET|SOCKET|HPE/.test(c) ? "blocked" : "timeout" };
     }
   };
 }

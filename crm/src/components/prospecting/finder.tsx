@@ -13,9 +13,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { setProspects, takeProspects } from "@/lib/actions/finder";
-import { COUNTIES, INDUSTRY, SCORE_RULE, label } from "@/lib/constants";
+import { COUNTIES, INDUSTRY, label } from "@/lib/constants";
 import type { Audit } from "@/lib/finder/audit";
-import { isFit, type Reason } from "@/lib/finder/score";
+import { isFit, mainReasons, reasonText, type Reason } from "@/lib/finder/score";
 import { dateTime, externalHref } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -175,7 +175,7 @@ export function Finder({ rows, total, page, size, filters, stats, niches }: {
 }
 
 function ProspectLine({ row: r, checked, open, busy, onCheck, onOpen, onTake }: { row: Row; checked: boolean; open: boolean; busy: boolean; onCheck: (v: boolean) => void; onOpen: () => void; onTake: () => void }) {
-  const need = r.reasons.filter((x) => !isFit(x.key));
+  const need = mainReasons(r.reasons);
   const link = (url: string | null, text: string) => externalHref(url) && <a href={externalHref(url)!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">{text}<ExternalLink aria-hidden className="size-3" /></a>;
   return (
     <li className={cn("px-4 py-3", checked && "bg-accent")}>
@@ -185,7 +185,7 @@ function ProspectLine({ row: r, checked, open, busy, onCheck, onOpen, onTake }: 
         <div className="min-w-0 flex-1">
           <button type="button" aria-expanded={open} onClick={onOpen} className="flex max-w-full items-center gap-1 text-left font-medium hover:text-primary"><span className="break-words">{r.name}</span><ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} /></button>
           <p className="text-[13px] text-muted-foreground">{[label(INDUSTRY, r.industry), r.city ?? r.county].join(" · ")}</p>
-          <p className="mt-1 text-[13px]">{need.length ? need.map((x) => SCORE_RULE[x.key] ?? x.key).join(" · ") : r.audit.state === "unknown" ? "Site-ul nu a putut fi verificat automat" : "Site bun, fără probleme evidente"}</p>
+          <p className="mt-1 text-[13px]">{need.length ? need.map(reasonText).join(" · ") : r.audit.state === "unknown" ? "Site-ul nu a putut fi verificat automat" : "Site bun, fără probleme evidente"}</p>
           <a href={`tel:${r.phone}`} className="font-medium tabular-nums hover:underline sm:hidden">{r.phone}</a>
         </div>
         <a href={`tel:${r.phone}`} className="hidden shrink-0 pt-0.5 font-medium tabular-nums hover:underline sm:block">{r.phone}</a>
@@ -204,7 +204,7 @@ function ProspectLine({ row: r, checked, open, busy, onCheck, onOpen, onTake }: 
           </div>
           <div>
             <h3 className="mb-1 text-[13px] font-medium">De ce {r.score} puncte</h3>
-            <ul className="text-[13px]">{r.reasons.map((x) => <li key={x.key} className="flex justify-between gap-3 border-b py-1 last:border-0"><span className={cn(isFit(x.key) && "text-muted-foreground")}>{SCORE_RULE[x.key] ?? x.key}</span><span className="tabular-nums">+{x.points}</span></li>)}</ul>
+            <ul className="text-[13px]">{r.reasons.map((x) => <li key={x.key} className="flex justify-between gap-3 border-b py-1 last:border-0"><span className={cn(isFit(x.key) && "text-muted-foreground")}>{reasonText(x)}</span><span className="tabular-nums">+{x.points}</span></li>)}</ul>
             {r.checked_at && <p className="mt-1 text-xs text-muted-foreground">Verificat {dateTime(r.checked_at)}</p>}
           </div>
         </div>
