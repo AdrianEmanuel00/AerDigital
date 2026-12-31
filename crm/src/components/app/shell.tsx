@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, BarChart3, Bell, Building2, CheckSquare, CircleUser, KanbanSquare, LayoutDashboard, LogOut, Menu, Moon, Plus, Radar, Search, Settings, Sun,
+  Activity, BarChart3, Bell, Building2, CheckSquare, CircleUser, KanbanSquare, LayoutDashboard, LogOut, Menu, Moon, PhoneCall, Plus, Radar, Search, Settings, Sun,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -26,9 +26,10 @@ import { useLive } from "./realtime";
 const NAV = [
   [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }],
   [
-    { href: "/prospecting", label: "Prospectare", icon: Radar },
-    { href: "/leads", label: "Lead-uri", icon: Building2 },
+    { href: "/prospecting", label: "Caută lead-uri", icon: Radar },
+    { href: "/calls", label: "De sunat", icon: PhoneCall },
     { href: "/pipeline", label: "Pipeline", icon: KanbanSquare },
+    { href: "/leads", label: "Toate lead-urile", icon: Building2 },
   ],
   [
     { href: "/tasks", label: "Task-uri", icon: CheckSquare },

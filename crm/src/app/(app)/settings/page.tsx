@@ -5,7 +5,6 @@ import { TrashActions, WorkspaceForm } from "@/components/settings";
 import { changePassword } from "@/lib/actions/auth";
 import { LEAD_FIELD } from "@/lib/schemas";
 import { dateTime } from "@/lib/format";
-import { getProvider } from "@/lib/prospecting";
 import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Setări" };
@@ -20,9 +19,6 @@ export default async function SettingsPage() {
     supabase.from("leads").select("id, company_name, city, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false }).limit(200),
     supabase.from("audit_logs").select("id, entity_type, action, changes, created_at").order("created_at", { ascending: false }).limit(60),
   ]) : [null, null];
-  const integrations: [string, boolean, string][] = [
-    ["Prospectare Google Places", getProvider() !== null, "GOOGLE_MAPS_API_KEY"],
-  ];
   return (
     <>
       <PageHeader title="Setări" />
@@ -37,11 +33,6 @@ export default async function SettingsPage() {
         </Panel>
         {isOwner && <>
           <Panel title="Agenția" className="lg:col-span-2"><WorkspaceForm name={workspace.name} industries={workspace.priority_industries} /></Panel>
-          <Panel title="Integrări">
-            <ul className="space-y-3">{integrations.map(([l, on, key]) => (
-              <li key={key}><p className="font-medium">{l}: <span className={on ? "text-good" : "text-muted-foreground"}>{on ? "configurat" : "neconfigurat"}</span></p>{!on && <p className="text-[13px] text-muted-foreground">Adaugă <code>{key}</code> în variabilele de mediu ale serverului și republică aplicația.</p>}</li>
-            ))}</ul>
-          </Panel>
           <Panel title={`Coș (${trash?.data?.length ?? 0})`} bodyClassName="max-h-96 overflow-y-auto pt-1">
             {trash?.data?.length ? <ul className="divide-y">{trash.data.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center gap-2 py-2.5"><div className="min-w-0 flex-1"><p className="truncate font-medium">{l.company_name}</p><p className="text-[13px] text-muted-foreground">Șters {dateTime(l.deleted_at)}</p></div><TrashActions id={l.id} name={l.company_name} /></li>

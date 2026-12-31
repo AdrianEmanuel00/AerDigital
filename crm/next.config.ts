@@ -23,9 +23,6 @@ const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   headers: async () => [
     { source: "/:path*", headers: securityHeaders },
-    // linkurile cu token nu trebuie să ajungă în antetul Referer
-    { source: "/invite/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
-    { source: "/auth/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
   ],
 };
 

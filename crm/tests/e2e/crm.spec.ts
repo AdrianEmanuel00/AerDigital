@@ -223,7 +223,7 @@ test("follow-up-urile restante sunt evidențiate și filtrabile", async () => {
   await db.query("update public.leads set next_follow_up_at = now() - interval '1 day' where workspace_id = $1 and company_name like 'Clinica%'", [ws]);
   await unu.goto("/leads?overdue=1");
   await expect(unu.getByRole("row", { name: /Știința/ })).toContainText("restant");
-  await expect(unu.getByText("1 companie după filtrele alese")).toBeVisible();
+  await expect(unu.getByText("1 companie după filtrele alese").filter({ visible: true })).toBeVisible();
   await unu.goto("/dashboard");
   await expect(unu.getByRole("heading", { name: "Restante (1)" })).toBeVisible();
   await shot(unu, "dashboard");
@@ -288,7 +288,7 @@ test("căutarea, filtrele, sortarea și coloanele", async () => {
   await shot(unu, "leads");
 });
 
-test("rapoarte, prospectare fără sursă, activitate, setări", async () => {
+test("rapoarte, activitate, setări", async () => {
   await unu.goto(leadUrl);
   await unu.getByLabel("Schimbă statusul").selectOption("won");
   await unu.getByLabel("Valoarea contractului").fill("5200,50");
@@ -298,9 +298,6 @@ test("rapoarte, prospectare fără sursă, activitate, setări", async () => {
   await expect(unu.getByRole("row", { name: /Valoarea contractelor/ })).toContainText("5.200,50 RON");
   await expect(unu.getByRole("row", { name: /^Apeluri/ })).toContainText("2");
   await shot(unu, "reports");
-  await unu.goto("/prospecting");
-  await expect(unu.getByText("Prospectarea automată nu este disponibilă")).toBeVisible();
-  await shot(unu, "prospecting");
   await unu.goto("/activities");
   await expect(unu.getByText("Client câștigat")).toBeVisible();
   await unu.goto("/tasks");
@@ -308,6 +305,46 @@ test("rapoarte, prospectare fără sursă, activitate, setări", async () => {
   await unu.goto("/settings");
   await expect(unu.getByText("Jurnal de modificări")).toBeVisible();
   await shot(unu, "settings");
+});
+
+test("lead-uri găsite automat: listă după scor, alegere, tabel de apeluri", async () => {
+  const add = (id: string, name: string, state: string, need: number, reasons: object[]) => db.query(
+    `insert into public.prospects (workspace_id, external_id, name, industry, city, county, phone, facebook, website, confidence, audit, checked_at, need, fit, reasons, pitch)
+     values ($1, $2, $3, 'dental', 'Ploiești', 'Prahova', $4, 'https://www.facebook.com/exemplu', $5, 0.9, $6, now(), $7, 23, $8, 'Bună ziua, sunt de la AerDigital.')`,
+    [ws, id, name, `07330000${id}`, state === "weak" ? "https://exemplu.ro" : null, JSON.stringify({ state, issues: state === "weak" ? ["not_mobile"] : [] }), need, JSON.stringify([...reasons, { key: "fit_value", points: 12 }, { key: "fit_mobile", points: 5 }, { key: "fit_sure", points: 6 }])]);
+  await add("11", "Test Site Slab", "weak", 25, [{ key: "not_mobile", points: 25 }]);
+  await add("12", "Test Fără Site", "none", 70, [{ key: "finder_none", points: 50 }, { key: "finder_social", points: 10 }, { key: "no_booking", points: 10 }]);
+  await unu.goto("/prospecting");
+  const lines = unu.getByRole("listitem").filter({ hasText: "Test " });
+  await expect(lines).toHaveCount(2);
+  await expect(lines.first()).toContainText("Test Fără Site");
+  await expect(lines.first()).toContainText("93");
+  await unu.getByRole("button", { name: "Test Fără Site", exact: true }).click();
+  await expect(unu.getByText("Cum poți începe discuția")).toBeVisible();
+  await shot(unu, "prospecting");
+  await unu.getByLabel("Situația site-ului").selectOption("weak");
+  await expect(lines).toHaveCount(1);
+  await unu.getByLabel("Situația site-ului").selectOption("");
+  await expect(lines).toHaveCount(2);
+  await unu.getByLabel("Selectează toate de pe pagină").click();
+  await unu.getByRole("button", { name: "Adaugă la „De sunat”" }).click();
+  await expect(unu.getByText("2 firme adăugate în „De sunat”.")).toBeVisible();
+  await expect(lines).toHaveCount(0);
+
+  await unu.goto("/calls");
+  const row = (name: string) => unu.getByRole("row", { name: new RegExp(name) });
+  await expect(row("Test Fără Site")).toContainText("93");
+  await expect(row("Test Fără Site")).toContainText("Nu am găsit niciun site");
+  await shot(unu, "calls");
+  await unu.getByRole("button", { name: "Test Site Slab: nu a răspuns" }).click();
+  await expect(row("Test Site Slab")).toHaveCount(0);
+  await unu.getByRole("link", { name: /^Nu au răspuns/ }).click();
+  await expect(row("Test Site Slab")).toContainText("Nu a răspuns");
+  await unu.getByRole("link", { name: /^De sunat/ }).last().click();
+  await unu.getByRole("button", { name: "Test Fără Site: am vorbit" }).click();
+  await expect(unu.getByRole("dialog")).toBeVisible();
+  await shot(unu, "calls-feedback");
+  await unu.keyboard.press("Escape");
 });
 
 test("coșul și ștergerea definitivă", async () => {
@@ -325,7 +362,7 @@ test("coșul și ștergerea definitivă", async () => {
 test("telefon: fără derulare orizontală, meniu funcțional", async ({ browser }) => {
   const ctx = await browser.newContext({ storageState: await unuCtx.storageState(), viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
-  for (const path of ["/dashboard", "/leads", "/leads/new", leadUrl, "/pipeline", "/tasks", "/reports", "/prospecting", "/prospecting?tab=import", "/settings", "/activities"]) {
+  for (const path of ["/dashboard", "/leads", "/leads/new", leadUrl, "/pipeline", "/tasks", "/reports", "/prospecting", "/calls", "/prospecting?tab=import", "/settings", "/activities"]) {
     await page.goto(path);
     await expect(page.locator("main h1:visible")).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);

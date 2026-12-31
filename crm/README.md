@@ -66,7 +66,6 @@ Planul gratuit Netlify permite proiecte comerciale. Setările de build sunt în 
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | da | Supabase > Project Settings > Data API |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | da | Supabase > Project Settings > API Keys |
-| `GOOGLE_MAPS_API_KEY` | nu, „Contains secret values” | Google Cloud, vezi Prospectare |
 
 4. Deploy. Deschide adresa primită (`https://NUME.netlify.app`) și intră cu numele și parola de la pasul 2.
 
@@ -103,13 +102,18 @@ Fișierul conține date personale și parole criptate: păstrează-l într-un lo
 
 `supabase/demo.sql` adaugă 10 firme inventate, marcate `[DEMO]`. Nu rulează automat. Comanda de ștergere este la începutul fișierului.
 
-## Prospectare
+## Căutarea automată de lead-uri
 
-Fără cheie Google, pagina spune că prospectarea automată nu este disponibilă și oferă căutare manuală, adăugare și import CSV.
+„Caută lead-uri” găsește firmele dintr-un județ, le verifică site-ul și le ordonează după scor. Nu are nevoie de chei și nu costă nimic.
 
-Cu `GOOGLE_MAPS_API_KEY` (Places API (New), cheie restricționată la acest API, cu limită de buget în Google Cloud) apar rezultate live. Condițiile Google permit salvarea ID-ului locului, dar nu și a numelui, telefonului sau adresei afișate. De aceea „Adaugă în CRM” deschide formularul cu rezultatul alături, iar datele le completezi după ce le confirmi, de exemplu de pe site-ul firmei. Costurile Google sunt separate.
+1. **Sursa:** [Overture Maps Places](https://docs.overturemaps.org/guides/places/), un catalog public actualizat lunar (licențe CDLA-Permissive-2.0, Apache-2.0 și CC0, care permit salvarea și folosirea comercială). Aplicația citește direct numai porțiunile care acoperă județul ales. Prima căutare din lună pregătește indexul, în câteva secunde.
+2. **Filtre:** rămân firmele cu telefon românesc. Ies lanțurile, instituțiile, firmele închise, dublurile și cele din branșa noastră (`src/lib/finder/classify.ts`).
+3. **Verificarea site-ului:** o singură cerere pentru pagina principală, cu `robots.txt` respectat (`audit.ts`, `fetch.ts`). Un site care ne blochează sau răspunde greu este „neclar”, nu „căzut”.
+4. **Scor (`score.ts`), 0-100:** nevoie, maximum 70 (fără site, site căzut, neadaptat pentru telefon etc.) și potrivire, maximum 30 (valoarea domeniului, nișă prioritară, telefon mobil, date sigure). Punctele sunt explicate la fiecare firmă.
 
-Altă sursă: implementează tipul `Provider` din `src/lib/prospecting/index.ts` și adaug-o în lista de acolo.
+Căutarea rulează cât timp pagina este deschisă și continuă de unde a rămas. `npm run test:live` verifică sursa și site-uri reale fără să atingă baza de date.
+
+„De sunat” conține numai firmele alese: de sunat, revenim, nu au răspuns, sunate, încheiate.
 
 ## Cum este construit
 

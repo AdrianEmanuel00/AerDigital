@@ -49,7 +49,7 @@ export const SOURCE = {
   manual: "Adăugare manuală",
   google_search: "Căutare Google",
   google_maps: "Google Maps",
-  google_places: "Google Places API",
+  finder: "Căutare automată",
   social: "Rețele sociale",
   referral: "Recomandare",
   inbound: "Cerere de pe site",
@@ -178,6 +178,29 @@ export const SCORE_RULE: Labels = {
   public_contact: "Date de contact publice, cu sursă sau verificate",
   digital_need: "Nevoie digitală concretă identificată",
   verified: "Informații verificate",
+  // din căutarea automată: nevoie
+  finder_none: "Nu am găsit niciun site",
+  finder_social: "Folosește doar rețele sociale",
+  finder_platform: "Apare doar pe o platformă, fără site propriu",
+  finder_down: "Site-ul nu se deschide",
+  finder_parked: "Site neterminat sau domeniu inactiv",
+  not_mobile: "Site neadaptat pentru telefon",
+  bad_cert: "Avertisment de securitate la deschidere",
+  no_https: "Site fără conexiune sigură",
+  outdated: "Site neactualizat de cel puțin 3 ani",
+  old_tech: "Tehnologie veche",
+  free_builder: "Site pe adresă gratuită",
+  no_contact: "Fără cale rapidă de contact",
+  no_booking: "Fără programări sau rezervări online",
+  slow: "Se încarcă greu",
+  no_seo: "Fără descriere pentru Google",
+  // potrivire
+  fit_value: "Cât valorează un client din acest domeniu",
+  fit_priority: "Nișă prioritară pentru voi",
+  fit_mobile: "Telefon mobil, șanse mari să răspundă patronul",
+  fit_phone: "Telefon fix",
+  fit_email: "Are email",
+  fit_sure: "Date sigure, firmă activă",
 };
 
 export const TIER = { hot: "HOT", warm: "WARM", low: "LOW" } as const;

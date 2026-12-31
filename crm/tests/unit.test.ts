@@ -1,8 +1,13 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { autoMap, csvCell, decodeCsv, mapRow, parseDay, toCsv } from "@/lib/csv";
 import { date, dateTime, externalHref, fromLocalInput, money, toLocalInput, waNumber } from "@/lib/format";
 import { searchPattern } from "@/lib/lead-filters";
-import { googlePlaces } from "@/lib/prospecting/google-places";
+import { auditCompany, readSite, type Audit, type Fetcher, type Page } from "@/lib/finder/audit";
+import { guessSites, industryOf, toProspect } from "@/lib/finder/classify";
+import { isPublic } from "@/lib/finder/fetch";
+import { inCounty } from "@/lib/finder/geo";
+import type { Place } from "@/lib/finder/places";
+import { scoreProspect } from "@/lib/finder/score";
 import { leadSchema, parseAmount } from "@/lib/schemas";
 import { safeNext } from "@/lib/urls";
 
@@ -61,20 +66,75 @@ describe("CSV", () => {
   });
 });
 
-describe("Google Places", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  it("paginează, nu inventează date și exclude firmele închise", async () => {
-    const pages = [
-      { places: [{ id: "a", displayName: { text: "A" }, websiteUri: "https://a.ro" }, { id: "b", displayName: { text: "B" }, businessStatus: "CLOSED_PERMANENTLY" }], nextPageToken: "t" },
-      { places: [{ id: "c", displayName: { text: "C" }, nationalPhoneNumber: "0722" }] },
+describe("căutarea de lead-uri", () => {
+  const place = (p: Partial<Place> = {}): Place => ({
+    id: "x1", confidence: 0.9, operating_status: "open", names: { primary: "Dental Exemplu" }, taxonomy: { hierarchy: ["health_care", "dentistry", "dental_clinic"] },
+    websites: null, socials: ["https://www.facebook.com/123"], emails: ["contact@gmail.com"], phones: ["+40 722 111 222"], brand: null,
+    addresses: [{ freeform: "Str. Unu 1", locality: "Ploiești", country: "RO" }], sources: [{ dataset: "meta" }], bbox: { xmin: 26.02, ymin: 44.94 }, ...p,
+  });
+  it("județul din coordonate", () => {
+    expect([inCounty("Prahova", 26.02, 44.94), inCounty("București", 26.1, 44.43), inCounty("Cluj", 26.02, 44.94)]).toEqual([true, true, false]);
+  });
+  it("păstrează firma locală și normalizează telefonul", () => {
+    expect(toProspect(place(), "Prahova")).toMatchObject({ industry: "dental", phone: "0722111222", website: null, facebook: "https://www.facebook.com/123", city: "Ploiești" });
+  });
+  it("respinge lanțuri, instituții, firme închise, fără telefon sau nesigure", () => {
+    const bad: Partial<Place>[] = [
+      { names: { primary: "KFC Ploiești" } }, { taxonomy: { hierarchy: ["health_care", "hospital"] } }, { operating_status: "permanently_closed" }, { phones: null }, { confidence: 0.2 },
+      { addresses: [{ freeform: null, locality: "Ruse", country: "BG" }] }, { phones: ["+359 88 123 4567"] }, { websites: ["http://www.getsbet.ro/"] }, { sources: [{ dataset: "AllThePlaces" }] },
     ];
-    const fetch = vi.fn(async (..._: unknown[]) => new Response(JSON.stringify(pages[fetch.mock.calls.length - 1])));
-    vi.stubGlobal("fetch", fetch);
-    const found = await googlePlaces("cheie").search({ industry: "Restaurante", city: "Sinaia", county: "Prahova", limit: 40 });
-    expect(found).toEqual([
-      { externalId: "a", name: "A", address: null, phone: null, website: "https://a.ro", sourceUrl: null },
-      { externalId: "c", name: "C", address: null, phone: "0722", website: null, sourceUrl: null },
-    ]);
-    expect(JSON.parse((fetch.mock.calls[1]![1] as RequestInit).body as string)).toMatchObject({ pageToken: "t", textQuery: "Restaurante, Sinaia, Prahova, România" });
+    expect(bad.map((b) => toProspect(place(b), "Prahova"))).toEqual(bad.map(() => null));
+  });
+  it("deosebește site-ul propriu de platforme și rețele", () => {
+    expect(toProspect(place({ websites: ["https://www.booking.com/hotel/ro/x.html"] }), "Prahova")).toMatchObject({ website: null, platform_url: "https://www.booking.com/hotel/ro/x.html" });
+    expect(toProspect(place({ websites: ["https://facebook.com/x", "dental-x.ro"] }), "Prahova")).toMatchObject({ website: "dental-x.ro" });
+    expect(industryOf({ taxonomy: { hierarchy: ["shopping", "specialty_store", "furniture_store"] } })).toBe("furniture");
+    expect(guessSites("Dental Exemplu S.R.L.", "office@clinica.ro")).toEqual(["clinica.ro", "dentalexemplu.ro"]);
+  });
+
+  const good = `<!doctype html><html><head><meta charset="utf-8"><title>Dental Exemplu Ploiești</title><meta name="viewport" content="width=device-width"><meta name="description" content="Clinică stomatologică în Ploiești, programări online."></head><body><h1>Programare online</h1><input placeholder="Nume"><a href="tel:0722111222">0722 111 222</a><form></form>${"<p>Servicii stomatologice pentru toată familia.</p>".repeat(12)}<footer>© 2019-2026</footer></body></html>`;
+  const page = (html: string, url = "https://dental.ro/", more: Partial<Page> = {}): Page => ({ status: 200, url, html, ms: 500, ...more });
+  const firm = { name: "Dental Exemplu", phone: "0722111222", email: null, website: "dental.ro" as string | null, platform_url: null };
+  const serve = (map: Record<string, Awaited<ReturnType<Fetcher>>>): Fetcher => async (url) => map[url] ?? { error: "dns" };
+
+  it("un site bun rămâne bun, chiar dacă are „placeholder” în cod", () => {
+    expect(readSite(page(good), true, 2026)).toMatchObject({ state: "good", issues: [], year: 2026 });
+  });
+  it("găsește problemele reale", () => {
+    const old = `<html><head><title>Firma</title></head><body><table width="800"><tr><td><font size="2">${"Oferim servicii de calitate. ".repeat(30)}</font></td></tr></table>Copyright 2014</body></html>`;
+    expect(readSite(page(old, "http://firma.ro/"), true, 2026)).toMatchObject({ state: "weak", issues: ["no_https", "not_mobile", "outdated", "old_tech", "no_seo", "no_contact", "no_booking"] });
+  });
+  it("domeniu de vânzare", () => {
+    expect(readSite(page(`<html><title>Domeniu de vânzare</title><body>Acest domeniu este de vânzare.${" ".repeat(200)}</body></html>`), false, 2026).state).toBe("parked");
+  });
+  it("spune că site-ul nu merge numai după toate variantele adresei", async () => {
+    expect(await auditCompany(firm, true, serve({}), 2026)).toMatchObject({ state: "down" });
+    expect(await auditCompany(firm, true, serve({ "http://www.dental.ro/": page(good, "http://www.dental.ro/") }), 2026)).toMatchObject({ state: "weak", issues: ["no_https"] });
+  });
+  it("blocat sau lent înseamnă neclar, nu stricat", async () => {
+    expect(await auditCompany(firm, true, async () => ({ error: "blocked" }), 2026)).toMatchObject({ state: "unknown" });
+    expect(await auditCompany(firm, true, async () => ({ error: "timeout" }), 2026)).toMatchObject({ state: "unknown" });
+    expect(await auditCompany(firm, true, async (u) => page("", u, { status: 403 }), 2026)).toMatchObject({ state: "unknown" });
+    expect(await auditCompany(firm, true, async (u) => page("", u, { status: 404 }), 2026)).toMatchObject({ state: "down" });
+  });
+  it("site-ul ghicit este acceptat numai dacă aparține firmei", async () => {
+    const none = { ...firm, website: null };
+    expect(await auditCompany(none, true, serve({ "https://dentalexemplu.ro/": page(good, "https://dentalexemplu.ro/") }), 2026)).toMatchObject({ state: "good", found: true });
+    const other = good.replaceAll("0722 111 222", "").replaceAll("0722111222", "").replace("<title>Dental Exemplu Ploiești", "<title>Altceva");
+    expect(await auditCompany(none, true, serve({ "https://dentalexemplu.ro/": page(other, "https://dentalexemplu.ro/") }), 2026)).toMatchObject({ state: "none", found: false });
+  });
+  it("nu poate fi trimis către rețeaua internă", () => {
+    expect(["127.0.0.1", "10.1.2.3", "169.254.169.254", "192.168.1.1", "172.20.0.1", "::1", "::ffff:127.0.0.1", "fd00::1", "fe80::1", "text"].filter(isPublic)).toEqual([]);
+    expect(["201.79.2.3", "8.8.8.8", "2a00:1450:4001:81b::200e"].every(isPublic)).toBe(true);
+  });
+  it("scorul crește cu nevoia, iar motivele se adună exact", () => {
+    const c = { industry: "dental", phone: "0722111222", email: null, facebook: "f", instagram: null, confidence: 0.9 };
+    const audit = (state: Audit["state"], issues: Audit["issues"] = []): Audit => ({ state, issues, url: null, year: null, ms: null, email: null, found: false });
+    const s = [audit("none"), audit("down"), audit("weak", ["not_mobile", "no_https"]), audit("good")].map((a) => scoreProspect(c, a, ["dental"]));
+    expect(s.map((x) => x.need)).toEqual([70, 62, 40, 0]);
+    expect(s.map((x) => x.fit)).toEqual([28, 28, 28, 28]);
+    for (const x of s) expect(x.reasons.reduce((n, r) => n + r.points, 0)).toBe(x.need + x.fit);
+    expect(s[0]!.pitch).toContain("Facebook");
+    expect(scoreProspect(c, null, []).need).toBe(0);
   });
 });

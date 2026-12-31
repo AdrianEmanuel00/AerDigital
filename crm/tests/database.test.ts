@@ -26,7 +26,7 @@ afterAll(async () => {
 
 describe("acces", () => {
   const TABLES = ["workspaces", "profiles", "workspace_members", "workspace_invitations", "leads", "lead_contacts", "activities", "tasks",
-    "lead_stage_history", "notifications", "audit_logs", "prospect_decisions", "leads_list", "timeline"] as const;
+    "lead_stage_history", "notifications", "audit_logs", "prospect_decisions", "prospects", "place_index", "call_list", "leads_list", "timeline"] as const;
 
   it("RLS este activ pe toate tabelele publice", async () => {
     const { rows } = await db.query("select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity");
@@ -38,7 +38,7 @@ describe("acces", () => {
     expect(error).not.toBeNull();
   });
   it("anonimii nu pot apela funcțiile", async () => {
-    for (const fn of ["dashboard_stats", "lead_facets", "sync_due_notifications", "pipeline_cards"] as const) expect((await anon().rpc(fn)).error).not.toBeNull();
+    for (const fn of ["finder_stats", "call_counts", "dashboard_stats", "lead_facets", "sync_due_notifications", "pipeline_cards"] as const) expect((await anon().rpc(fn)).error).not.toBeNull();
   });
   it("cont nou numai cu invitație valabilă, pe emailul invitat", async () => {
     const tryCreate = async (email: string, invite_token?: string) =>
@@ -270,5 +270,51 @@ describe("accesul comun", () => {
     await expect(set("Nume", "scurt", ws)).rejects.toThrow("Parola");
     const { rows } = await db.query("select r from unnest(array['anon','authenticated','service_role']) r where has_function_privilege(r, 'private.set_shared_access(text,text,uuid)', 'execute')");
     expect(rows).toEqual([]);
+  });
+});
+
+describe("căutarea de lead-uri", () => {
+  const prospect = async (id: string, v: Record<string, unknown> = {}) => {
+    const { data, error } = await owner.client.from("prospects").insert({ workspace_id: ws, external_id: id, name: `Firma ${id}`, industry: "dental", county: "Iași", phone: `0233${id.padStart(6, "0")}`, need: 50, fit: 20, ...v }).select("id").single();
+    if (error) throw error;
+    return data.id;
+  };
+  const status = async (id: string) => (await admin.from("prospects").select("status, lead_id, score").eq("id", id).single()).data!;
+
+  it("alt workspace nu vede și nu poate scrie firmele găsite", async () => {
+    const id = await prospect("1");
+    expect((await member.client.from("prospects").select("id").eq("id", id)).data).toHaveLength(1);
+    expect((await stranger.client.from("prospects").select("id").eq("id", id)).data).toEqual([]);
+    expect((await stranger.client.from("prospects").update({ name: "X" }).eq("id", id).select()).data).toEqual([]);
+    expect((await stranger.client.from("prospects").insert({ workspace_id: ws, external_id: "z", name: "X", industry: "dental", county: "Iași", phone: "0233000000" })).error).not.toBeNull();
+  });
+  it("scoate dublurile și lanțurile, recunoaște lead-urile existente", async () => {
+    const [weak, strong] = [await prospect("10", { phone: "0744 000 010", confidence: 0.5 }), await prospect("11", { phone: "+40744000010", confidence: 0.9 })];
+    const [one, two] = [await prospect("12", { website: "https://www.dublu.ro/a", confidence: 0.9 }), await prospect("13", { website: "dublu.ro", confidence: 0.6 })];
+    const chain = await Promise.all([20, 21, 22, 23, 24, 25].map((n) => prospect(String(n), { website: `https://lant.ro/${n}` })));
+    const lead = await newLead(owner, { phone: "0744000030" });
+    const known = await prospect("30", { phone: "0744000030" });
+    expect((await owner.client.rpc("tidy_prospects", { p_county: "Iași" })).error).toBeNull();
+    expect(await Promise.all([weak, strong, one, two, ...chain].map(async (i) => (await status(i)).status))).toEqual(["excluded", "new", "new", "excluded", ...chain.map(() => "excluded")]);
+    expect(await status(known)).toEqual({ status: "selected", lead_id: lead.id, score: 70 });
+  });
+  it("lead-ul păstrează scorul găsit, iar apelurile îl mută în tabel", async () => {
+    const lead = await newLead(owner, { phone: "0744000040", source: "finder", finder: { reasons: [{ key: "finder_none", points: 50 }, { key: "fit_value", points: 12 }] } });
+    expect((await read(lead.id)).opportunity_score).toBe(62);
+    const state = async () => (await owner.client.from("call_list").select("call_state, calls, last_details").eq("id", lead.id).single()).data;
+    expect(await state()).toMatchObject({ call_state: "todo", calls: 0 });
+    const call = (outcome: string, details: string, at: string) => owner.client.from("activities").insert({ workspace_id: ws, lead_id: lead.id, type: "call", summary: "Apel", outcome, details, happened_at: at });
+    expect((await call("no_answer", "ocupat", "2026-12-30T08:00:00Z")).error).toBeNull();
+    expect(await state()).toMatchObject({ call_state: "no_answer", calls: 1 });
+    await owner.client.from("leads").update({ next_follow_up_at: "2027-01-02T08:00:00Z" }).eq("id", lead.id);
+    expect(await state()).toMatchObject({ call_state: "no_answer" });
+    await owner.client.from("leads").update({ next_follow_up_at: null }).eq("id", lead.id);
+    await call("interested", "vrea ofertă", "2026-12-30T09:00:00Z");
+    expect(await state()).toMatchObject({ call_state: "called", last_details: "vrea ofertă" });
+    await owner.client.from("leads").update({ next_follow_up_at: "2027-01-05T08:00:00Z" }).eq("id", lead.id);
+    expect(await state()).toMatchObject({ call_state: "callback" });
+    await owner.client.from("leads").update({ next_follow_up_at: null, status: "won" }).eq("id", lead.id);
+    expect(await state()).toMatchObject({ call_state: "closed" });
+    expect((await stranger.client.from("call_list").select("id").eq("id", lead.id)).data).toEqual([]);
   });
 });
