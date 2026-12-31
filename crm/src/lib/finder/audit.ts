@@ -10,6 +10,7 @@ export type Issue = "bad_cert" | "foreign" | "no_https" | "not_mobile" | "slow" 
 export type Audit = { state: SiteState; issues: Issue[]; url: string | null; year: number | null; ms: number | null; email: string | null; found: boolean };
 
 const PARKED = /domeniu(l)? (este |e )?(de vanzare|expirat|parcat|suspendat)|domain (is )?(for sale|parked|expired|suspended)|this domain|buy this domain|cont(ul)? suspendat|account (has been )?suspended|site in constructie|in curs de constructie|under construction|coming soon|index of \/|welcome to nginx|apache2 .{0,20}default page|default web site page|website-ul este in lucru/;
+const BROKEN = /fatal error|parse error: |critical error on th(is|e) website|eroare critica|error establishing a database|eroare la (conectarea la|stabilirea unei conexiuni)|briefly unavailable for scheduled maintenance|database error|internal server error|service unavailable/;
 const BOOKING = /program(a|ă)ri|program(ea)?z(a|ă)|programare|rezerv(a|ă|are|ari|ări)|book(ing| now)|calendly|appointment/i;
 const visible = (html: string) => html.replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
 const titleOf = (html: string) => visible(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
@@ -23,7 +24,9 @@ export function readSite(page: Page, wantsBooking: boolean, year: number): Omit<
   const mail = /mailto:([^"'?\s>]+@[^"'?\s>]+)/i.exec(html)?.[1]?.toLowerCase() ?? null;
   const base = { url: page.url, ms, email: mail && /^[^\s@%]+@[^\s@%]+\.[a-z]{2,}$/.test(mail) ? mail : null, year: null as number | null };
   if (page.status >= 400) return { ...base, state: "down", issues: [] };
-  if ((flat.length < 1500 && PARKED.test(`${fold(title)} ${flat}`)) || html.length < 200) return { ...base, state: "parked", issues: [] };
+  if (html.length < 200 && /http-equiv=["']?refresh|location/i.test(html)) return { ...base, state: "unknown", issues: [] };
+  if ((flat.length < 1500 && BROKEN.test(`${fold(title)} ${flat}`)) || html.length < 200) return { ...base, state: "down", issues: [] };
+  if ((flat.length < 1500 && PARKED.test(`${fold(title)} ${flat}`))) return { ...base, state: "parked", issues: [] };
 
   const issues: Issue[] = [];
   const scripted = text.length < 400; // pagină desenată din JavaScript: textul lipsește, deci nu tragem concluzii din el
@@ -34,12 +37,12 @@ export function readSite(page: Page, wantsBooking: boolean, year: number): Omit<
   if (!/<meta[^>]+name=["']?viewport/i.test(html)) issues.push("not_mobile");
   if (ms > 4000) issues.push("slow");
   if (base.year !== null && year - base.year >= 3) issues.push("outdated");
-  if (/\.swf["'?]|<(frameset|marquee|font|center)\b|jquery[-./]1\.\d|<table[^>]+(width|bgcolor)=/i.test(html) || /WordPress [1-5]\.|Joomla! [1-3]\b|FrontPage/i.test(generator)) issues.push("old_tech");
+  if (/\.swf["'?]|<(frameset|marquee|font|center)\b|<table[^>]+(width|bgcolor)=/i.test(html) || /WordPress [1-5]\.|Joomla! [1-3]\b|FrontPage/i.test(generator)) issues.push("old_tech");
   if (!title || !/<meta[^>]+name=["']description["'][^>]+content=["'][^"']{20,}/i.test(html)) issues.push("no_seo");
   if (!scripted && !/<form\b|mailto:|tel:|wa\.me|contact/i.test(html)) issues.push("no_contact");
   if (wantsBooking && !scripted && !BOOKING.test(html)) issues.push("no_booking");
   if (/\.(wixsite|weebly|blogspot|wordpress|webnode|jimdo\w*)\.(com|ro|page)/i.test(page.url)) issues.push("free_builder");
-  const serious = issues.some((i) => ["not_mobile", "no_https", "outdated", "old_tech", "slow", "free_builder"].includes(i));
+  const serious = issues.some((i) => ["not_mobile", "no_https", "old_tech", "slow", "free_builder"].includes(i));
   return { ...base, state: serious || issues.length >= 2 ? "weak" : "good", issues };
 }
 

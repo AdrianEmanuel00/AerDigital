@@ -97,7 +97,7 @@ function pitchFor(c: { industry: string; facebook: string | null }, a: Audit): s
   const intro = "Bună ziua, sunt de la AerDigital, facem site-uri pentru firme locale.";
   const found = a.state === "none" ? (c.facebook ? "V-am găsit pagina de Facebook, dar nu am găsit și un site al firmei." : "Nu am găsit un site al firmei.")
     : a.state === "platform" ? "Am văzut că apăreți pe o platformă, dar nu am găsit un site propriu."
-    : a.state === "down" ? "Am încercat să intru pe site-ul dumneavoastră și nu se deschide. Știați?"
+    : a.state === "down" ? "Am încercat să intru pe site-ul dumneavoastră și nu funcționează. Știați?"
     : a.state === "parked" ? "Am intrat pe site-ul dumneavoastră și pagina nu este gata sau domeniul nu este activ. Știați?"
     : a.issues.length ? `M-am uitat pe site-ul dumneavoastră și am observat că ${[...a.issues].sort((x, y) => ISSUE_POINTS[y] - ISSUE_POINTS[x]).slice(0, 2).map((i) => PROBLEM[i]).join(" și ")}.`
     : "";

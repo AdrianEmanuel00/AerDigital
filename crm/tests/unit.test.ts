@@ -82,7 +82,7 @@ describe("căutarea de lead-uri", () => {
     const bad: Partial<Place>[] = [
       { names: { primary: "KFC Ploiești" } }, { taxonomy: { hierarchy: ["health_care", "hospital"] } }, { operating_status: "permanently_closed" }, { phones: null }, { confidence: 0.2 },
       { addresses: [{ freeform: null, locality: "Ruse", country: "BG" }] }, { phones: ["+359 88 123 4567"] }, { websites: ["http://www.getsbet.ro/"] }, { sources: [{ dataset: "AllThePlaces" }] },
-      { names: { primary: "C&A" } }, { names: { primary: "Puma Store Bușteni" } }, { names: { primary: "Direcția Sanitar-Veterinară Prahova" } }, { names: { primary: "Romsilva - Ocolul Silvic Slănic" } },
+      { names: { primary: "C&A" } }, { names: { primary: "Humana Second Hand" } }, { names: { primary: "Puma Store Bușteni" } }, { names: { primary: "Direcția Sanitar-Veterinară Prahova" } }, { names: { primary: "Romsilva - Ocolul Silvic Slănic" } },
       { names: { primary: "Servicii de Gospodărire Urbană" } }, { websites: ["https://prahova.dsvsa.ro"] }, { websites: ["https://www.jysk.ro/magazine"] },
     ];
     expect(bad.map((b) => toProspect(place(b), "Prahova"))).toEqual(bad.map(() => null));
@@ -94,6 +94,7 @@ describe("căutarea de lead-uri", () => {
     const named = (primary: string) => industryOf({ names: { primary }, taxonomy: { hierarchy: ["home_service", "contractor"] } });
     expect(["2lafel - Produse de curățenie", "Vila Victoria, Sinaia", "Service Auto Popa", "Alfa Construct"].map(named)).toEqual(["retail", "hotel", "auto_service", "construction"]);
     expect(toProspect(place({ websites: ["http://meniudigital.ro/luna"] }), "Prahova")).toMatchObject({ website: null, platform_url: "http://meniudigital.ro/luna" });
+    expect(toProspect(place({ websites: ["https://www.cautalafix.ro/the-old-pub"] }), "Prahova")).toMatchObject({ website: null, platform_url: "https://www.cautalafix.ro/the-old-pub" });
     expect(guessSites("Dental Exemplu S.R.L.", "office@clinica.ro")).toEqual(["clinica.ro", "dentalexemplu.ro"]);
   });
 
@@ -108,6 +109,14 @@ describe("căutarea de lead-uri", () => {
   it("găsește problemele reale", () => {
     const old = `<html><head><title>Firma</title></head><body><table width="800"><tr><td><font size="2">${"Oferim servicii de calitate. ".repeat(30)}</font></td></tr></table>Copyright 2014</body></html>`;
     expect(readSite(page(old, "http://firma.ro/"), true, 2026)).toMatchObject({ state: "weak", issues: ["no_https", "not_mobile", "outdated", "old_tech", "no_seo", "no_contact", "no_booking"] });
+  });
+  it("o pagină cu eroare este site căzut, nu neterminat", () => {
+    const wp = `<html><head><title>WordPress &rsaquo; Error</title></head><body>${" ".repeat(200)}<p>There has been a critical error on this website.</p></body></html>`;
+    expect([wp, "", `<meta http-equiv="refresh" content="0;url=/ro">`].map((h) => readSite(page(h), false, 2026).state)).toEqual(["down", "down", "unknown"]);
+  });
+  it("jQuery vechi sau un an vechi în subsol nu ajung singure", () => {
+    const html = good.replace("2019-2026", "2023").replace("</head>", '<script src="/jquery-1.11.min.js"></script></head>');
+    expect(readSite(page(html), true, 2026)).toMatchObject({ state: "good", issues: ["outdated"] });
   });
   it("domeniu de vânzare", () => {
     expect(readSite(page(`<html><title>Domeniu de vânzare</title><body>Acest domeniu este de vânzare.${" ".repeat(200)}</body></html>`), false, 2026).state).toBe("parked");

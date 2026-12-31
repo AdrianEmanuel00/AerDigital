@@ -186,7 +186,7 @@ export const SCORE_RULE: Labels = {
   foreign: "Adresa duce la alt site",
   finder_social: "Folosește doar rețele sociale",
   finder_platform: "Apare doar pe o platformă, fără site propriu",
-  finder_down: "Site-ul nu se deschide",
+  finder_down: "Site-ul nu se deschide sau afișează o eroare",
   finder_parked: "Site neterminat sau domeniu inactiv",
   not_mobile: "Site neadaptat pentru telefon",
   bad_cert: "Browserul blochează site-ul (certificat expirat sau greșit)",

@@ -40,7 +40,7 @@ it(`caută și verifică ${COUNT} firme din ${COUNTY}`, async () => {
     await Promise.all(sample.slice(i, i + 12).map(async (f) => {
       const audit = await auditCompany(f, wantsBooking(f), get);
       const s = scoreProspect(f, audit, [], rivals(f));
-      rows.push({ name: f.name, city: f.city, industry: f.industry, listed: f.website, state: audit.state, issues: audit.issues.join(" "), url: audit.url, found: audit.found, need: s.need, fit: s.fit });
+      rows.push({ name: f.name, city: f.city, industry: f.industry, listed: f.website, platform: f.platform_url, state: audit.state, issues: audit.issues.join(" "), url: audit.url, found: audit.found, need: s.need, fit: s.fit });
     }));
   }
   const states: Record<string, number> = {};
