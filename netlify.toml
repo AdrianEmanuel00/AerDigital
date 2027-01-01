@@ -1,0 +1,12 @@
+# CRM-ul intern (crm/) pe Netlify. Site-ul public se publică separat, prin .cpanel.yml.
+[build]
+  base = "crm"
+  command = "npm run build"
+  publish = ".next"
+  # Fiecare publicare consumă din creditele lunare: sar peste cea în care crm/ nu s-a schimbat.
+  # La prima publicare și la cele pornite manual cele două referințe sunt egale, deci build-ul rulează.
+  ignore = "test \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" && git diff --quiet \"$CACHED_COMMIT_REF\" \"$COMMIT_REF\" -- . ../netlify.toml"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NETLIFY_NEXT_SKEW_PROTECTION = "true"

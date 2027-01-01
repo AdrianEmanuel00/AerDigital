@@ -2,6 +2,8 @@
 
 Site-ul principal AerDigital.ro, separat de proiectele de pe subdomenii.
 
+Folderul `crm/` contine aplicatia interna de lead-uri, independenta de site: vezi [crm/README.md](crm/README.md). Nu intra in build-ul sau in deploy-ul de mai jos.
+
 ## Tehnologie
 
 - Vite
